@@ -1,0 +1,6 @@
+{
+  "name": "Noel Atelier — Interactive Christmas Greeting Cards",
+  "description": "Craft, animate, and share bespoke luxury Christmas greeting cards with live calligraphy, falling snow, twinkling lights, and festive chimes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
