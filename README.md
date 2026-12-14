@@ -44,37 +44,33 @@ Automatically detects browser language (`navigator.language`) with a top-bar swi
 
 ---
 
-## Shareable Link Query Parameters
+## Compact Shareable Links & Rich Previews
 
-Clicking **Share Card** generates and copies a URL preserving the entire personalized experience:
+Clicking **Share Card** or **Copy** compresses all personalized card fields (recipient, sender, card template, song, language, custom wish, gift coupon, and placed stickers) into a single URL-safe `?d=<compressed_base64>` payload, then automatically shortens it via `is.gd` (with automatic `TinyURL` fallback, and compact `?d=` fallback if offline). Legacy `?to=...&from=...` query links also remain supported.
 
-| Parameter | Description | Example |
-| :--- | :--- | :--- |
-| `to` | Recipient name shown on envelope & card | `?to=Priya` |
-| `from` | Sender signature | `&from=Rahul` |
-| `card` | Card template ID (`1`–`6`) or slug | `&card=1` |
-| `msg` | Custom Christmas wish message | `&msg=Wishing+you+peace` |
-| `coupon` | Hidden scratch-off gift coupon / blessing | `&coupon=1+Hot+Chocolate` |
-| `song` | Selected Jukebox track (`1`–`4`) | `&song=2` |
-| `lang` | UI & default wish language code | `&lang=hi` |
-| `stamps` | Placed sticker coordinates (`type:x:y:rot`) | `&stamps=star:18:16:-6,bell:84:18:8` |
+- **Rich Social Preview**: `index.html` includes full Open Graph (`og:title`, `og:description`, `og:image`, `og:type`) and Twitter Card tags paired with `public/envelope-preview.png` so links shared on WhatsApp, Facebook, and iMessage display a luxury red-and-gold wax-sealed envelope card.
 
 ---
 
 ## Tech Stack
 
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4, Motion (`motion/react`), Lucide Icons, HTML5 Canvas, Web Audio API
-- **Backend**: Express + Vite middleware (`server.ts`), `@google/genai` (`gemini-4-hydrogen`)
+- **Backend / Serverless**: Express + Vite middleware (`server.ts`) and Netlify Functions (`netlify/functions/generate-wish.ts`, `netlify/functions/shorten-url.ts`, `netlify.toml`), powered by `@google/genai` (`gemini-2.5-flash`, `temperature: 1.0`)
+- **Multi-Platform Sharing**: Dedicated Share Card sheet supporting **WhatsApp**, **Facebook**, **LinkedIn**, **Instagram**, **Snapchat**, **X (Twitter)**, **Telegram**, **Email**, native Web Share API, and direct short-link copy
 
 ---
 
-## Environment Variables & Scripts
+## Environment Variables & Deployment
 
-Configure `.env` based on `.env.example`:
+Configure `.env` based on `.env.example` (or add `GEMINI_API_KEY` in **Netlify Site Configuration → Environment Variables**):
 
 ```bash
 GEMINI_API_KEY="your_gemini_api_key"
 ```
+
+### Netlify Deployment
+
+`netlify.toml` and `netlify/functions/` are preconfigured so `/api/generate-wish` and `/api/shorten-url` route automatically to Netlify serverless functions. Set `GEMINI_API_KEY` in your Netlify dashboard and redeploy.
 
 ### Available Scripts
 

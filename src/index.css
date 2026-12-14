@@ -139,6 +139,19 @@
   }
 }
 
+@keyframes ai-shimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+.animate-ai-shimmer {
+  animation: ai-shimmer 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 .animate-foil-border {
   background-size: 260% 260%;
   animation: foil-sweep 7s ease-in-out infinite;

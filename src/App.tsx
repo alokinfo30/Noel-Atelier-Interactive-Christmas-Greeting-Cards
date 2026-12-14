@@ -7,8 +7,6 @@ import {
 } from './data/cardTemplates';
 import {
   MAX_PLACED_STICKERS,
-  decodeStickersFromParam,
-  encodeStickersToParam,
   type PlacedSticker,
   type StickerType,
 } from './data/stickerStamps';
@@ -16,9 +14,13 @@ import {
   TRANSLATIONS,
   detectBrowserLanguage,
   getLanguageMeta,
-  isSupportedLanguage,
   type LanguageCode,
 } from './i18n/translations';
+import {
+  buildCompactCardUrl,
+  parseCardUrlParams,
+  shortenCardUrl,
+} from './utils/compactShareUrl';
 import { SnowfallCanvas } from './components/SnowfallCanvas';
 import { TwinklingFairyLights } from './components/TwinklingFairyLights';
 import { GreetingCard3D } from './components/GreetingCard3D';
@@ -30,6 +32,7 @@ import { MusicJukebox } from './components/MusicJukebox';
 import { LanguageSelector } from './components/LanguageSelector';
 import { ChristmasCountdownBanner } from './components/ChristmasCountdownBanner';
 import { StickerStampDrawer } from './components/StickerStampDrawer';
+import { ShareCardModal } from './components/ShareCardModal';
 import { CHRISTMAS_SONGS, ChristmasJukebox } from './utils/christmasJukebox';
 
 interface InitialCardState {
@@ -62,35 +65,41 @@ function readInitialStateFromUrl(): InitialCardState {
     };
   }
 
-  const params = new URLSearchParams(window.location.search);
-  const langParam = params.get('lang');
-  const language: LanguageCode = isSupportedLanguage(langParam)
-    ? langParam
-    : browserLang;
+  const parsed = parseCardUrlParams(window.location.search);
+  const language: LanguageCode = parsed?.language ?? browserLang;
   const t = TRANSLATIONS[language];
 
-  const toParam = params.get('to');
-  const fromParam = params.get('from');
-  const cardParam = params.get('card');
-  const msgParam = params.get('msg');
-  const songParam = params.get('song');
-  const couponParam = params.get('coupon');
-  const stampsParam = params.get('stamps');
-
-  const hasSharedParams = Boolean(
-    toParam || fromParam || cardParam || msgParam || couponParam || stampsParam
-  );
+  if (!parsed) {
+    return {
+      recipientName: 'Priya',
+      senderName: 'Rahul',
+      message: t.defaultWish,
+      couponText: t.defaultCoupon,
+      cardId: 1,
+      songId: 1,
+      language,
+      stickers: [],
+      openedFromSharedLink: false,
+    };
+  }
 
   let parsedCardId = 1;
-  if (cardParam) {
-    const numericId = Number.parseInt(cardParam, 10);
+  if (
+    typeof parsed.cardId === 'number' &&
+    CARD_TEMPLATES.some((tmpl) => tmpl.id === parsed.cardId)
+  ) {
+    parsedCardId = parsed.cardId;
+  } else if ('cardParam' in parsed && parsed.cardParam) {
+    const numericId = Number.parseInt(parsed.cardParam, 10);
     if (
       !Number.isNaN(numericId) &&
       CARD_TEMPLATES.some((tmpl) => tmpl.id === numericId)
     ) {
       parsedCardId = numericId;
     } else {
-      const matchedSlug = CARD_TEMPLATES.find((tmpl) => tmpl.slug === cardParam);
+      const matchedSlug = CARD_TEMPLATES.find(
+        (tmpl) => tmpl.slug === parsed.cardParam
+      );
       if (matchedSlug) {
         parsedCardId = matchedSlug.id;
       }
@@ -98,29 +107,29 @@ function readInitialStateFromUrl(): InitialCardState {
   }
 
   let parsedSongId = 1;
-  if (songParam) {
-    const numSong = Number.parseInt(songParam, 10);
+  if (
+    typeof parsed.songId === 'number' &&
+    CHRISTMAS_SONGS.some((s) => s.id === parsed.songId)
+  ) {
+    parsedSongId = parsed.songId;
+  } else if ('songParam' in parsed && parsed.songParam) {
+    const numSong = Number.parseInt(parsed.songParam, 10);
     if (!Number.isNaN(numSong) && CHRISTMAS_SONGS.some((s) => s.id === numSong)) {
       parsedSongId = numSong;
     }
   }
 
   return {
-    recipientName: toParam !== null ? toParam.slice(0, 32) : 'Priya',
-    senderName: fromParam !== null ? fromParam.slice(0, 32) : 'Rahul',
-    message:
-      msgParam !== null && msgParam.trim().length > 0
-        ? msgParam.slice(0, 200)
-        : t.defaultWish,
-    couponText:
-      couponParam !== null && couponParam.trim().length > 0
-        ? couponParam.slice(0, 90)
-        : t.defaultCoupon,
+    recipientName: parsed.recipientName ?? 'Priya',
+    senderName: parsed.senderName ?? 'Rahul',
+    message: parsed.message ?? t.defaultWish,
+    couponText: parsed.couponText ?? t.defaultCoupon,
     cardId: parsedCardId,
     songId: parsedSongId,
     language,
-    stickers: decodeStickersFromParam(stampsParam),
-    openedFromSharedLink: hasSharedParams && Boolean(toParam?.trim()),
+    stickers: parsed.stickers ?? [],
+    openedFromSharedLink:
+      parsed.hasSharedData && Boolean(parsed.recipientName?.trim()),
   };
 }
 
@@ -162,6 +171,10 @@ export default function App() {
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [selectedCardId, setSelectedCardId] = useState(initial.cardId);
   const [copied, setCopied] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [isShortening, setIsShortening] = useState(false);
+  const [resolvedShareUrl, setResolvedShareUrl] = useState<string | null>(null);
+  const [isShortened, setIsShortened] = useState(false);
 
   // 3D Velvet Envelope Intro (always shown first on load & shared links)
   const [showEnvelope, setShowEnvelope] = useState(true);
@@ -219,49 +232,41 @@ export default function App() {
     };
   }, [initial.songId]);
 
-  const shareUrl = useMemo(() => {
-    if (typeof window === 'undefined') return '';
-    const url = new URL(window.location.href);
-    const params = new URLSearchParams();
+  const compactShareUrl = useMemo(
+    () =>
+      buildCompactCardUrl({
+        recipientName,
+        senderName,
+        cardId: selectedCardId,
+        songId,
+        language,
+        message,
+        defaultMessage: t.defaultWish,
+        couponText,
+        defaultCoupon: t.defaultCoupon,
+        stickers,
+      }),
+    [
+      recipientName,
+      senderName,
+      selectedCardId,
+      songId,
+      language,
+      message,
+      t.defaultWish,
+      couponText,
+      t.defaultCoupon,
+      stickers,
+    ]
+  );
 
-    if (recipientName.trim()) {
-      params.set('to', recipientName.trim());
-    }
-    if (senderName.trim()) {
-      params.set('from', senderName.trim());
-    }
-    params.set('card', String(selectedCardId));
-    params.set('song', String(songId));
-    params.set('lang', language);
+  // Reset cached shortened link whenever the card content changes
+  useEffect(() => {
+    setResolvedShareUrl(null);
+    setIsShortened(false);
+  }, [compactShareUrl]);
 
-    const trimmedMsg = message.trim();
-    if (trimmedMsg && trimmedMsg !== t.defaultWish.trim()) {
-      params.set('msg', trimmedMsg);
-    }
-
-    const trimmedCoupon = couponText.trim();
-    if (trimmedCoupon && trimmedCoupon !== t.defaultCoupon.trim()) {
-      params.set('coupon', trimmedCoupon);
-    }
-
-    if (stickers.length > 0) {
-      params.set('stamps', encodeStickersToParam(stickers));
-    }
-
-    url.search = params.toString();
-    return url.toString();
-  }, [
-    recipientName,
-    senderName,
-    selectedCardId,
-    songId,
-    language,
-    message,
-    couponText,
-    stickers,
-    t.defaultWish,
-    t.defaultCoupon,
-  ]);
+  const activeShareUrl = resolvedShareUrl ?? compactShareUrl;
 
   const handleLanguageChange = useCallback(
     (nextLang: LanguageCode) => {
@@ -342,16 +347,29 @@ export default function App() {
     }, 5800);
   }, []);
 
-  const handleShare = useCallback(async () => {
-    if (!shareUrl) return;
+  const handleCopyLink = useCallback(async () => {
+    if (!compactShareUrl) return;
 
     try {
-      window.history.replaceState(null, '', shareUrl);
+      window.history.replaceState(null, '', compactShareUrl);
     } catch {
       // Ignore history restrictions in sandboxed environments
     }
 
-    await copyTextToClipboard(shareUrl);
+    let finalUrl = resolvedShareUrl;
+    if (!finalUrl) {
+      setIsShortening(true);
+      try {
+        const result = await shortenCardUrl(compactShareUrl);
+        finalUrl = result.url;
+        setResolvedShareUrl(result.url);
+        setIsShortened(result.isShortened);
+      } finally {
+        setIsShortening(false);
+      }
+    }
+
+    await copyTextToClipboard(finalUrl || compactShareUrl);
     setCopied(true);
 
     if (copyTimerRef.current !== null) {
@@ -360,7 +378,12 @@ export default function App() {
     copyTimerRef.current = window.setTimeout(() => {
       setCopied(false);
     }, 3200);
-  }, [shareUrl]);
+  }, [compactShareUrl, resolvedShareUrl]);
+
+  const handleShare = useCallback(async () => {
+    setShareModalOpen(true);
+    await handleCopyLink();
+  }, [handleCopyLink]);
 
   const handlePlaceSticker = useCallback(
     (type: StickerType, x: number, y: number) => {
@@ -498,6 +521,20 @@ export default function App() {
           />
         )}
       </AnimatePresence>
+
+      {/* Multi-Platform Social Share Modal */}
+      <ShareCardModal
+        isOpen={shareModalOpen}
+        shareUrl={activeShareUrl}
+        isShortening={isShortening}
+        isShortened={isShortened}
+        recipientName={recipientName}
+        senderName={senderName}
+        copied={copied}
+        t={t}
+        onClose={() => setShareModalOpen(false)}
+        onCopyLink={handleCopyLink}
+      />
 
       {/* Main Content Layer */}
       <div className="relative z-20 flex min-h-screen flex-col">
@@ -682,7 +719,8 @@ export default function App() {
                 language={language}
                 largeText={largeText}
                 t={t}
-                shareUrl={shareUrl}
+                shareUrl={activeShareUrl}
+                isShortening={isShortening}
                 copied={copied}
                 onRecipientChange={setRecipientName}
                 onSenderChange={setSenderName}

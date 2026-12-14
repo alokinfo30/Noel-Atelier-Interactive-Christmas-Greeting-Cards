@@ -1,0 +1,19 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/generate-wish"
+  to = "/.netlify/functions/generate-wish"
+  status = 200
+
+[[redirects]]
+  from = "/api/shorten-url"
+  to = "/.netlify/functions/shorten-url"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

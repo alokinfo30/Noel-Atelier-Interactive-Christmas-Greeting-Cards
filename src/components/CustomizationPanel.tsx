@@ -28,6 +28,7 @@ interface CustomizationPanelProps {
   largeText: boolean;
   t: TranslationBundle;
   shareUrl: string;
+  isShortening: boolean;
   copied: boolean;
   onRecipientChange: (value: string) => void;
   onSenderChange: (value: string) => void;
@@ -64,6 +65,7 @@ export function CustomizationPanel({
   largeText,
   t,
   shareUrl,
+  isShortening,
   copied,
   onRecipientChange,
   onSenderChange,
@@ -80,12 +82,15 @@ export function CustomizationPanel({
   const [style, setStyle] = useState<WishStyleKey>('heartfelt');
   const [isGenerating, setIsGenerating] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [fallbackDraftIndex, setFallbackDraftIndex] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleGenerateWish = async () => {
     setIsGenerating(true);
     setAiError(null);
+    const seed = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
     try {
       const response = await fetch('/api/generate-wish', {
         method: 'POST',
@@ -96,13 +101,31 @@ export function CustomizationPanel({
           relationship,
           style,
           language,
+          previousWish: message.trim(),
+          seed,
         }),
       });
 
-      const data = (await response.json()) as { wish?: string; error?: string };
+      const rawText = await response.text();
+      let data: { wish?: string; error?: string } = {};
+      try {
+        data = rawText
+          ? (JSON.parse(rawText) as { wish?: string; error?: string })
+          : {};
+      } catch {
+        data = {};
+      }
+
+      if (response.status === 404) {
+        throw new Error(
+          'Live Gemini endpoint (/api/generate-wish) is not deployed on this host yet. Redeploy with Netlify Functions and GEMINI_API_KEY configured.'
+        );
+      }
+
       if (!response.ok || !data.wish) {
         throw new Error(
-          data.error || 'Could not generate a Christmas wish right now. Please try again.'
+          data.error ||
+            'Could not generate a live Gemini Christmas wish right now.'
         );
       }
 
@@ -111,11 +134,18 @@ export function CustomizationPanel({
       setAiError(
         err instanceof Error
           ? err.message
-          : 'Unable to connect to the wish generator.'
+          : 'Unable to reach the live Gemini wish generator.'
       );
     } finally {
       setIsGenerating(false);
     }
+  };
+
+  const handleUseOfflineDraft = () => {
+    const nextIdx = (fallbackDraftIndex + 1) % t.presetTexts.length;
+    setFallbackDraftIndex(nextIdx);
+    onMessageChange(t.presetTexts[nextIdx]);
+    setAiError(null);
   };
 
   const handlePhotoFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -262,28 +292,43 @@ export function CustomizationPanel({
             type="button"
             onClick={handleGenerateWish}
             disabled={isGenerating}
-            className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-amber-300/45 bg-amber-300/15 px-4 py-2 text-xs font-semibold text-amber-100 transition-colors hover:bg-amber-300/25 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap"
+            className="relative mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-lg border border-amber-300/45 bg-amber-300/15 px-4 py-2 text-xs font-semibold text-amber-100 transition-colors hover:bg-amber-300/25 disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap"
           >
-            {isGenerating ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
-                <span>{t.generatingWish}</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t.generateWish}</span>
-              </>
+            {isGenerating && (
+              <span
+                aria-hidden="true"
+                className="animate-ai-shimmer pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-amber-200/35 to-transparent"
+              />
             )}
+            <span className="relative z-10 inline-flex items-center gap-2">
+              {isGenerating ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+                  <span>{t.generatingWish}</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{t.generateWish}</span>
+                </>
+              )}
+            </span>
           </button>
 
           {aiError && (
-            <p
+            <div
               role="alert"
-              className="mt-2.5 text-xs leading-relaxed text-rose-300"
+              className="mt-2.5 flex flex-col gap-2 rounded-lg border border-rose-400/25 bg-rose-500/10 p-2.5 text-xs leading-relaxed text-rose-200"
             >
-              {aiError}
-            </p>
+              <p>{aiError}</p>
+              <button
+                type="button"
+                onClick={handleUseOfflineDraft}
+                className="self-start text-xs font-semibold text-amber-200 underline underline-offset-4 hover:text-amber-100"
+              >
+                Use localized offline draft instead
+              </button>
+            </div>
           )}
         </div>
 
@@ -397,13 +442,19 @@ export function CustomizationPanel({
           <button
             type="button"
             onClick={onShare}
-            className={`inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-xl px-6 py-3 text-sm font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap ${
-              copied
+            disabled={isShortening}
+            className={`inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-xl px-6 py-3 text-sm font-semibold transition-all duration-200 disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap ${
+              copied && !isShortening
                 ? 'bg-emerald-500 text-slate-950 shadow-[0_10px_30px_-10px_rgba(16,185,129,0.65)]'
                 : 'bg-gradient-to-r from-[#e5ba62] via-[#f4d78e] to-[#d9a646] text-[#111927] shadow-[0_12px_32px_-10px_rgba(232,190,98,0.55)] hover:brightness-105 active:scale-[0.99]'
             }`}
           >
-            {copied ? (
+            {isShortening ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+                <span>Creating short link...</span>
+              </>
+            ) : copied ? (
               <>
                 <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{t.linkCopied}</span>
@@ -421,7 +472,11 @@ export function CustomizationPanel({
             className="mt-2 truncate text-center text-xs text-slate-400"
             title={shareUrl}
           >
-            {copied ? `${t.copiedPrefix} ${shareUrl}` : t.shareHint}
+            {isShortening
+              ? 'Compressing card & generating a short shareable link...'
+              : copied
+                ? `${t.copiedPrefix} ${shareUrl}`
+                : t.shareHint}
           </p>
         </div>
       </div>
