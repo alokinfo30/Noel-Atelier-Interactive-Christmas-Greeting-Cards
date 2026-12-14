@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Mail, Sparkles } from 'lucide-react';
+import { Mail, Sparkles, Sticker } from 'lucide-react';
 import {
   CARD_TEMPLATES,
   getTemplateById,
 } from './data/cardTemplates';
+import {
+  MAX_PLACED_STICKERS,
+  decodeStickersFromParam,
+  encodeStickersToParam,
+  type PlacedSticker,
+  type StickerType,
+} from './data/stickerStamps';
 import {
   TRANSLATIONS,
   detectBrowserLanguage,
@@ -21,6 +28,8 @@ import { LuxuryEnvelopeIntro } from './components/LuxuryEnvelopeIntro';
 import { SantaSleighOverlay } from './components/SantaSleighOverlay';
 import { MusicJukebox } from './components/MusicJukebox';
 import { LanguageSelector } from './components/LanguageSelector';
+import { ChristmasCountdownBanner } from './components/ChristmasCountdownBanner';
+import { StickerStampDrawer } from './components/StickerStampDrawer';
 import { CHRISTMAS_SONGS, ChristmasJukebox } from './utils/christmasJukebox';
 
 interface InitialCardState {
@@ -31,6 +40,7 @@ interface InitialCardState {
   cardId: number;
   songId: number;
   language: LanguageCode;
+  stickers: PlacedSticker[];
   openedFromSharedLink: boolean;
 }
 
@@ -47,6 +57,7 @@ function readInitialStateFromUrl(): InitialCardState {
       cardId: 1,
       songId: 1,
       language: browserLang,
+      stickers: [],
       openedFromSharedLink: false,
     };
   }
@@ -64,9 +75,10 @@ function readInitialStateFromUrl(): InitialCardState {
   const msgParam = params.get('msg');
   const songParam = params.get('song');
   const couponParam = params.get('coupon');
+  const stampsParam = params.get('stamps');
 
   const hasSharedParams = Boolean(
-    toParam || fromParam || cardParam || msgParam || couponParam
+    toParam || fromParam || cardParam || msgParam || couponParam || stampsParam
   );
 
   let parsedCardId = 1;
@@ -107,6 +119,7 @@ function readInitialStateFromUrl(): InitialCardState {
     cardId: parsedCardId,
     songId: parsedSongId,
     language,
+    stickers: decodeStickersFromParam(stampsParam),
     openedFromSharedLink: hasSharedParams && Boolean(toParam?.trim()),
   };
 }
@@ -165,6 +178,11 @@ export default function App() {
   const [sleighFlightKey, setSleighFlightKey] = useState(0);
   const [isSleighFlying, setIsSleighFlying] = useState(false);
   const [snowBurstSignal, setSnowBurstSignal] = useState(0);
+
+  // Interactive Sticker Stamp Drawer state
+  const [stickers, setStickers] = useState<PlacedSticker[]>(initial.stickers);
+  const [stickerDrawerOpen, setStickerDrawerOpen] = useState(false);
+  const [activeStamp, setActiveStamp] = useState<StickerType | null>(null);
 
   const jukeboxRef = useRef<ChristmasJukebox | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -226,6 +244,10 @@ export default function App() {
       params.set('coupon', trimmedCoupon);
     }
 
+    if (stickers.length > 0) {
+      params.set('stamps', encodeStickersToParam(stickers));
+    }
+
     url.search = params.toString();
     return url.toString();
   }, [
@@ -236,6 +258,7 @@ export default function App() {
     language,
     message,
     couponText,
+    stickers,
     t.defaultWish,
     t.defaultCoupon,
   ]);
@@ -339,12 +362,70 @@ export default function App() {
     }, 3200);
   }, [shareUrl]);
 
+  const handlePlaceSticker = useCallback(
+    (type: StickerType, x: number, y: number) => {
+      setStickers((prev) => {
+        if (prev.length >= MAX_PLACED_STICKERS) return prev;
+        const rotation = Math.round((Math.random() - 0.5) * 24);
+        return [
+          ...prev,
+          {
+            id: `stamp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            type,
+            x,
+            y,
+            rotation,
+          },
+        ];
+      });
+      setCopied(false);
+    },
+    []
+  );
+
+  const handleQuickPlaceSticker = useCallback(
+    (type: StickerType) => {
+      const presets = [
+        { x: 16, y: 16 },
+        { x: 84, y: 16 },
+        { x: 14, y: 50 },
+        { x: 86, y: 50 },
+        { x: 16, y: 84 },
+        { x: 84, y: 84 },
+        { x: 26, y: 24 },
+        { x: 74, y: 24 },
+      ];
+      const slot = presets[stickers.length % presets.length];
+      handlePlaceSticker(type, slot.x, slot.y);
+    },
+    [stickers.length, handlePlaceSticker]
+  );
+
+  const handleMoveSticker = useCallback((id: string, x: number, y: number) => {
+    setStickers((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, x, y } : item))
+    );
+    setCopied(false);
+  }, []);
+
+  const handleRemoveSticker = useCallback((id: string) => {
+    setStickers((prev) => prev.filter((item) => item.id !== id));
+    setCopied(false);
+  }, []);
+
+  const handleClearStickers = useCallback(() => {
+    setStickers([]);
+    setCopied(false);
+  }, []);
+
   const handleReset = useCallback(() => {
     setRecipientName('');
     setSenderName('');
     setMessage(t.defaultWish);
     setCouponText(t.defaultCoupon);
     setPhotoDataUrl(null);
+    setStickers([]);
+    setActiveStamp(null);
     setSelectedCardId(1);
     setCopied(false);
 
@@ -489,8 +570,11 @@ export default function App() {
           </div>
         </header>
 
-        {/* Hero / Center Card & Live Customizer Stage */}
+        {/* Hero / Live Countdown Banner + Center Card & Live Customizer Stage */}
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-3 pb-20 sm:px-8 sm:pt-6">
+          {/* Festive Live Christmas Countdown Banner */}
+          <ChristmasCountdownBanner t={t} largeText={largeText} />
+
           {initial.openedFromSharedLink && !showEnvelope && (
             <div className="mb-6 text-center">
               <p className="font-display text-lg italic text-amber-200/90 sm:text-xl">
@@ -507,7 +591,7 @@ export default function App() {
             ref={cardStageRef}
             className="grid scroll-mt-16 grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:items-center lg:gap-12"
           >
-            {/* Dominant Focal Anchor: Center 3D Luxury Card + Magic Controls */}
+            {/* Dominant Focal Anchor: Center 3D Luxury Card + Interactive Stage Controls */}
             <div className="flex flex-col items-center lg:col-span-6">
               <GreetingCard3D
                 template={selectedTemplate}
@@ -518,10 +602,35 @@ export default function App() {
                 photoDataUrl={photoDataUrl}
                 largeText={largeText}
                 t={t}
+                stickers={stickers}
+                activeStamp={activeStamp}
+                onPlaceSticker={handlePlaceSticker}
+                onMoveSticker={handleMoveSticker}
+                onRemoveSticker={handleRemoveSticker}
               />
 
-              {/* Subtle Interactive Stage Actions: Magic Snow (Santa Sleigh) & Replay Envelope */}
+              {/* Interactive Stage Actions: Sticker Stamps, Magic Snow & Replay Envelope */}
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  aria-expanded={stickerDrawerOpen}
+                  onClick={() => {
+                    setStickerDrawerOpen((prev) => {
+                      const next = !prev;
+                      if (!next) setActiveStamp(null);
+                      return next;
+                    });
+                  }}
+                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap ${
+                    stickerDrawerOpen
+                      ? 'border-amber-300/75 bg-amber-300/20 text-amber-100'
+                      : 'border-amber-200/25 bg-[#0a1629]/80 text-amber-100 hover:border-amber-300/60 hover:bg-amber-300/15'
+                  }`}
+                >
+                  <Sticker className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                  <span>{t.stickerButton}</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={triggerMagicSnowAndSleigh}
@@ -540,6 +649,21 @@ export default function App() {
                   <span>{t.replayEnvelope}</span>
                 </button>
               </div>
+
+              {/* Interactive Holiday Sticker Stamp Drawer */}
+              <StickerStampDrawer
+                isOpen={stickerDrawerOpen}
+                activeStamp={activeStamp}
+                placedCount={stickers.length}
+                t={t}
+                onClose={() => {
+                  setStickerDrawerOpen(false);
+                  setActiveStamp(null);
+                }}
+                onSelectStamp={setActiveStamp}
+                onQuickPlace={handleQuickPlaceSticker}
+                onClearAll={handleClearStickers}
+              />
 
               <p className="mt-3 px-2 text-center text-xs text-slate-400">
                 {t.cardTiltHint}

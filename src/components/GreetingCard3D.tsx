@@ -1,9 +1,12 @@
-import { useState, type CSSProperties, type PointerEvent } from 'react';
+import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { X } from 'lucide-react';
 import type { CardTemplate } from '../data/cardTemplates';
+import type { PlacedSticker, StickerType } from '../data/stickerStamps';
 import type { TranslationBundle } from '../i18n/translations';
 import { CardOrnamentIllustration } from './CardOrnamentIllustration';
 import { ScratchRevealBox } from './ScratchRevealBox';
+import { StickerArt } from './StickerArt';
 
 interface GreetingCard3DProps {
   template: CardTemplate;
@@ -14,6 +17,11 @@ interface GreetingCard3DProps {
   photoDataUrl: string | null;
   largeText: boolean;
   t: TranslationBundle;
+  stickers: PlacedSticker[];
+  activeStamp: StickerType | null;
+  onPlaceSticker: (type: StickerType, x: number, y: number) => void;
+  onMoveSticker: (id: string, x: number, y: number) => void;
+  onRemoveSticker: (id: string) => void;
 }
 
 const AMBIENT_SPARKLES = [
@@ -41,6 +49,11 @@ export function GreetingCard3D({
   photoDataUrl,
   largeText,
   t,
+  stickers,
+  activeStamp,
+  onPlaceSticker,
+  onMoveSticker,
+  onRemoveSticker,
 }: GreetingCard3DProps) {
   const [tilt, setTilt] = useState({
     rotateX: 0,
@@ -50,6 +63,9 @@ export function GreetingCard3D({
     active: false,
   });
   const [imageErrorMap, setImageErrorMap] = useState<Record<number, boolean>>({});
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
+  const cardSurfaceRef = useRef<HTMLDivElement | null>(null);
+  const draggingStickerRef = useRef<string | null>(null);
 
   const displayRecipient = recipientName.trim() || t.defaultRecipient;
   const displaySender = senderName.trim()
@@ -90,6 +106,58 @@ export function GreetingCard3D({
     setTilt({ rotateX: 0, rotateY: 0, glareX: 50, glareY: 30, active: false });
   };
 
+  const getRelativePercent = (clientX: number, clientY: number) => {
+    const surface = cardSurfaceRef.current;
+    if (!surface) return { x: 50, y: 50 };
+    const rect = surface.getBoundingClientRect();
+    const x = ((clientX - rect.left) / Math.max(rect.width, 1)) * 100;
+    const y = ((clientY - rect.top) / Math.max(rect.height, 1)) * 100;
+    return {
+      x: Math.max(8, Math.min(92, x)),
+      y: Math.max(8, Math.min(92, y)),
+    };
+  };
+
+  const handleCardSurfaceClick = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('[data-sticker-item="true"], button, canvas')) {
+      return;
+    }
+    setSelectedStickerId(null);
+    if (!activeStamp) return;
+    const { x, y } = getRelativePercent(event.clientX, event.clientY);
+    onPlaceSticker(activeStamp, x, y);
+  };
+
+  const handleStickerPointerDown = (
+    event: PointerEvent<HTMLDivElement>,
+    stickerId: string
+  ) => {
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    draggingStickerRef.current = stickerId;
+    setSelectedStickerId(stickerId);
+  };
+
+  const handleStickerPointerMove = (
+    event: PointerEvent<HTMLDivElement>,
+    stickerId: string
+  ) => {
+    if (draggingStickerRef.current !== stickerId) return;
+    event.stopPropagation();
+    const { x, y } = getRelativePercent(event.clientX, event.clientY);
+    onMoveSticker(stickerId, x, y);
+  };
+
+  const handleStickerPointerUp = (
+    event: PointerEvent<HTMLDivElement>,
+    stickerId: string
+  ) => {
+    if (draggingStickerRef.current !== stickerId) return;
+    event.stopPropagation();
+    draggingStickerRef.current = null;
+  };
+
   const imageFailed = Boolean(imageErrorMap[template.id]);
 
   return (
@@ -112,7 +180,11 @@ export function GreetingCard3D({
         >
           {/* Inner card body: fluid height so Polaroid + Scratch + Large Text never clip */}
           <div
-            className="relative min-h-[560px] w-full overflow-hidden rounded-[19.5px] sm:min-h-[620px]"
+            ref={cardSurfaceRef}
+            onClick={handleCardSurfaceClick}
+            className={`relative min-h-[560px] w-full overflow-hidden rounded-[19.5px] sm:min-h-[620px] ${
+              activeStamp ? 'cursor-crosshair' : ''
+            }`}
             style={{ background: template.fallbackGradient }}
           >
             {/* Cross-fading generated artwork backdrop */}
@@ -346,6 +418,60 @@ export function GreetingCard3D({
                 </p>
               </div>
             </div>
+
+            {/* Interactive Placed Sticker Stamps Layer */}
+            {stickers.length > 0 && (
+              <div className="pointer-events-none absolute inset-0 z-20">
+                <AnimatePresence>
+                  {stickers.map((sticker) => {
+                    const isFocused = selectedStickerId === sticker.id;
+                    return (
+                      <motion.div
+                        key={sticker.id}
+                        data-sticker-item="true"
+                        initial={{ scale: 0.35, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.3, opacity: 0 }}
+                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                        onPointerDown={(e) => handleStickerPointerDown(e, sticker.id)}
+                        onPointerMove={(e) => handleStickerPointerMove(e, sticker.id)}
+                        onPointerUp={(e) => handleStickerPointerUp(e, sticker.id)}
+                        onPointerCancel={(e) => handleStickerPointerUp(e, sticker.id)}
+                        style={{
+                          left: `${sticker.x}%`,
+                          top: `${sticker.y}%`,
+                          transform: `translate(-50%, -50%) rotate(${sticker.rotation}deg)`,
+                        }}
+                        className="group pointer-events-auto absolute cursor-grab touch-none select-none active:cursor-grabbing"
+                      >
+                        <div className="relative p-1 drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] transition-transform duration-150 hover:scale-110">
+                          <StickerArt
+                            type={sticker.type}
+                            className="h-10 w-10 sm:h-11 sm:w-11"
+                          />
+                          <button
+                            type="button"
+                            aria-label={t.stickerRemoveLabel}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRemoveSticker(sticker.id);
+                              setSelectedStickerId(null);
+                            }}
+                            className={`absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-white/40 bg-slate-950/90 text-white shadow transition-opacity focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-amber-300 ${
+                              isFocused
+                                ? 'opacity-100'
+                                : 'opacity-0 group-hover:opacity-100'
+                            }`}
+                          >
+                            <X className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
+              </div>
+            )}
           </div>
         </div>
       </div>
