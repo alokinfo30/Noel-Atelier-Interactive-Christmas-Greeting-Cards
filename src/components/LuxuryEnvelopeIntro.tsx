@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MailOpen } from 'lucide-react';
+import { Flame, MailOpen } from 'lucide-react';
 import type { CardTemplate } from '../data/cardTemplates';
 import type { TranslationBundle } from '../i18n/translations';
 
@@ -12,6 +12,22 @@ interface LuxuryEnvelopeIntroProps {
   largeText: boolean;
   onStartOpen: () => void;
   onComplete: () => void;
+}
+
+interface BurstParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  alpha: number;
+  decay: number;
+  gravity: number;
+  drag: number;
+  kind: 'orb' | 'star' | 'droplet';
+  hue: string;
+  rotation: number;
+  spin: number;
 }
 
 function getEnvelopePalette(templateId: number) {
@@ -71,16 +87,47 @@ function getInitials(name: string): string {
   return Array.from(words[0]).slice(0, 2).join('').toUpperCase();
 }
 
-const SEAL_BURST_SPARKS = [
-  { x: -64, y: -44, size: 7, delay: 0 },
-  { x: 68, y: -48, size: 8, delay: 0.04 },
-  { x: -78, y: 12, size: 6, delay: 0.08 },
-  { x: 82, y: 18, size: 7, delay: 0.05 },
-  { x: -36, y: -76, size: 8, delay: 0.02 },
-  { x: 40, y: -72, size: 6, delay: 0.07 },
-  { x: -24, y: 58, size: 6, delay: 0.06 },
-  { x: 32, y: 56, size: 7, delay: 0.03 },
+const MOLTEN_DRIPS = [
+  { left: '22%', width: 10, height: 26, distance: '42px', delay: '0.04s', duration: '0.76s' },
+  { left: '38%', width: 13, height: 34, distance: '56px', delay: '0.08s', duration: '0.84s' },
+  { left: '52%', width: 11, height: 30, distance: '48px', delay: '0.02s', duration: '0.78s' },
+  { left: '66%', width: 9, height: 24, distance: '38px', delay: '0.12s', duration: '0.72s' },
+  { left: '76%', width: 8, height: 20, distance: '32px', delay: '0.07s', duration: '0.68s' },
 ];
+
+const PARTICLE_COLORS = [
+  '#fffbeb',
+  '#fef08a',
+  '#fcd34d',
+  '#f59e0b',
+  '#ea8c1b',
+  '#fde68a',
+];
+
+function drawFourPointStar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  outerR: number,
+  rotation: number
+) {
+  const innerR = outerR * 0.28;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rotation);
+  ctx.beginPath();
+  for (let i = 0; i < 8; i += 1) {
+    const radius = i % 2 === 0 ? outerR : innerR;
+    const angle = (i * Math.PI) / 4;
+    const px = Math.cos(angle) * radius;
+    const py = Math.sin(angle) * radius;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
 
 export function LuxuryEnvelopeIntro({
   template,
@@ -91,8 +138,10 @@ export function LuxuryEnvelopeIntro({
   onStartOpen,
   onComplete,
 }: LuxuryEnvelopeIntroProps) {
-  const [stage, setStage] = useState<'sealed' | 'breaking' | 'opening' | 'sliding'>('sealed');
+  const [stage, setStage] = useState<'sealed' | 'melting' | 'opening' | 'sliding'>('sealed');
   const timersRef = useRef<number[]>([]);
+  const burstCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   const palette = getEnvelopePalette(template.id);
   const displayRecipient = recipientName.trim() || t.defaultRecipient;
@@ -101,17 +150,158 @@ export function LuxuryEnvelopeIntro({
   useEffect(() => {
     return () => {
       timersRef.current.forEach((id) => window.clearTimeout(id));
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+      }
     };
   }, []);
+
+  // 60fps Golden Particle & Molten Ember Burst Canvas
+  useEffect(() => {
+    if (stage !== 'melting') return;
+    const canvas = burstCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = canvas.clientWidth || 460;
+    const height = canvas.clientHeight || 360;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const originX = width * 0.5;
+    const originY = height * 0.54;
+
+    const particles: BurstParticle[] = [];
+    const total = 62;
+    for (let i = 0; i < total; i += 1) {
+      const angle = (Math.PI * 2 * i) / total + (Math.random() - 0.5) * 0.35;
+      const isDroplet = i % 6 === 0;
+      const isStar = !isDroplet && i % 3 === 0;
+      const speed = isDroplet
+        ? 1.4 + Math.random() * 2.6
+        : isStar
+          ? 2.8 + Math.random() * 5.2
+          : 1.8 + Math.random() * 4.8;
+
+      particles.push({
+        x: originX + (Math.random() - 0.5) * 18,
+        y: originY + (Math.random() - 0.5) * 14,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (isDroplet ? 0.5 : 1.3),
+        size: isDroplet
+          ? 3.2 + Math.random() * 3.2
+          : isStar
+            ? 4.2 + Math.random() * 4.6
+            : 1.8 + Math.random() * 3.0,
+        alpha: 1,
+        decay: isDroplet ? 0.014 + Math.random() * 0.01 : 0.012 + Math.random() * 0.014,
+        gravity: isDroplet ? 0.14 : 0.055,
+        drag: isDroplet ? 0.975 : 0.962,
+        kind: isDroplet ? 'droplet' : isStar ? 'star' : 'orb',
+        hue: PARTICLE_COLORS[i % PARTICLE_COLORS.length],
+        rotation: Math.random() * Math.PI,
+        spin: (Math.random() - 0.5) * 0.14,
+      });
+    }
+
+    let shockwaveRadius = 18;
+    let shockwaveAlpha = 0.88;
+
+    const renderFrame = () => {
+      ctx.clearRect(0, 0, width, height);
+
+      // Expanding golden molten heat ring
+      if (shockwaveAlpha > 0.01) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(originX, originY, shockwaveRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(253, 224, 71, ${shockwaveAlpha})`;
+        ctx.lineWidth = Math.max(1, 3.2 * shockwaveAlpha);
+        ctx.shadowColor = 'rgba(245, 158, 11, 0.9)';
+        ctx.shadowBlur = 18;
+        ctx.stroke();
+        ctx.restore();
+        shockwaveRadius += 4.6;
+        shockwaveAlpha *= 0.91;
+      }
+
+      let aliveCount = 0;
+      for (const p of particles) {
+        if (p.alpha <= 0.02) continue;
+        aliveCount += 1;
+
+        p.vx *= p.drag;
+        p.vy = p.vy * p.drag + p.gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rotation += p.spin;
+        p.alpha = Math.max(0, p.alpha - p.decay);
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.hue;
+        ctx.shadowColor = '#f59e0b';
+        ctx.shadowBlur = p.kind === 'star' ? 14 : 10;
+
+        if (p.kind === 'star') {
+          drawFourPointStar(ctx, p.x, p.y, p.size, p.rotation);
+        } else if (p.kind === 'droplet') {
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.size * 0.72, p.size * 1.15, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (aliveCount > 0 || shockwaveAlpha > 0.02) {
+        rafRef.current = window.requestAnimationFrame(renderFrame);
+      } else {
+        ctx.clearRect(0, 0, width, height);
+        rafRef.current = null;
+      }
+    };
+
+    rafRef.current = window.requestAnimationFrame(renderFrame);
+
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [stage]);
 
   const handleOpen = () => {
     if (stage !== 'sealed') return;
     onStartOpen();
-    setStage('breaking');
+    setStage('melting');
 
-    const t1 = window.setTimeout(() => setStage('opening'), 360);
-    const t2 = window.setTimeout(() => setStage('sliding'), 840);
-    const t3 = window.setTimeout(() => onComplete(), 1680);
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      const tFast1 = window.setTimeout(() => setStage('opening'), 160);
+      const tFast2 = window.setTimeout(() => onComplete(), 520);
+      timersRef.current.push(tFast1, tFast2);
+      return;
+    }
+
+    const t1 = window.setTimeout(() => setStage('opening'), 820);
+    const t2 = window.setTimeout(() => setStage('sliding'), 1420);
+    const t3 = window.setTimeout(() => onComplete(), 2240);
     timersRef.current.push(t1, t2, t3);
   };
 
@@ -175,13 +365,16 @@ export function LuxuryEnvelopeIntro({
             }}
             className="card-preserve-3d relative mx-auto aspect-[1.48/1] w-full cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-amber-300"
           >
-            {/* Soft ambient floor glow */}
+            {/* Soft ambient floor glow (flares warmer when wax melts) */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -inset-4 rounded-3xl opacity-60 blur-2xl"
+              className="pointer-events-none absolute -inset-4 rounded-3xl blur-2xl transition-opacity duration-500"
               style={{
+                opacity: stage === 'melting' ? 0.92 : 0.6,
                 background:
-                  'radial-gradient(circle, rgba(235,191,92,0.28) 0%, transparent 70%)',
+                  stage === 'melting'
+                    ? 'radial-gradient(circle, rgba(251,191,36,0.48) 0%, rgba(234,88,12,0.16) 45%, transparent 72%)'
+                    : 'radial-gradient(circle, rgba(235,191,92,0.28) 0%, transparent 70%)',
               }}
             />
 
@@ -231,7 +424,6 @@ export function LuxuryEnvelopeIntro({
               className="velvet-texture pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-2xl border"
               style={{ borderColor: palette.trim }}
             >
-              {/* Left & right side fold shading */}
               <div
                 className="absolute inset-0"
                 style={{
@@ -248,7 +440,6 @@ export function LuxuryEnvelopeIntro({
                   opacity: 0.88,
                 }}
               />
-              {/* Bottom fold */}
               <div
                 className="absolute inset-0"
                 style={{
@@ -256,7 +447,6 @@ export function LuxuryEnvelopeIntro({
                   background: palette.bodyBg,
                 }}
               />
-              {/* Subtle gold piping along pocket edges */}
               <svg
                 viewBox="0 0 400 270"
                 preserveAspectRatio="none"
@@ -317,68 +507,213 @@ export function LuxuryEnvelopeIntro({
               </svg>
             </motion.div>
 
-            {/* Shimmering 3D Gold Wax Seal stamped with Recipient's Initials */}
+            {/* Hand-Poured 3D Gold Wax Seal + Molten Melting Sequence */}
             <AnimatePresence>
-              {stage === 'sealed' && (
+              {(stage === 'sealed' || stage === 'melting') && (
                 <motion.div
                   initial={{ scale: 0.9, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 1.45, opacity: 0, rotate: 18 }}
-                  transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
                   className="absolute top-[54%] left-1/2 z-40 -translate-x-1/2 -translate-y-1/2"
                 >
-                  <div
-                    className="animate-wax-shimmer relative flex h-[74px] w-[74px] items-center justify-center rounded-full border-2 border-amber-100/80 transition-transform duration-200 hover:scale-105 sm:h-[82px] sm:w-[82px]"
-                    style={{
-                      background:
-                        'radial-gradient(circle at 32% 28%, #fff4c2 0%, #e7bd58 34%, #b68023 72%, #7d5210 100%)',
-                    }}
-                  >
-                    {/* Embossed inner wax ring */}
-                    <div className="flex h-[56px] w-[56px] items-center justify-center rounded-full border border-amber-950/35 bg-gradient-to-br from-[#d9a841]/60 to-[#8d5f16]/75 shadow-inner sm:h-[62px] sm:w-[62px]">
-                      <span className="font-display text-xl font-bold tracking-wider text-amber-50 drop-shadow-[0_1px_2px_rgba(68,38,4,0.85)] sm:text-2xl">
+                  {/* Intact Wax Medallion */}
+                  {stage === 'sealed' && (
+                    <div className="group relative flex h-[86px] w-[86px] items-center justify-center transition-transform duration-200 hover:scale-105 sm:h-[94px] sm:w-[94px]">
+                      {/* Organic hand-poured sculpted gold wax SVG rim */}
+                      <svg
+                        viewBox="0 0 110 110"
+                        aria-hidden="true"
+                        className="animate-wax-shimmer absolute inset-0 h-full w-full rounded-full"
+                      >
+                        <defs>
+                          <radialGradient id="waxGoldOuter" cx="32%" cy="26%" r="72%">
+                            <stop offset="0%" stopColor="#fff6cc" />
+                            <stop offset="32%" stopColor="#eab94f" />
+                            <stop offset="72%" stopColor="#b57d1e" />
+                            <stop offset="100%" stopColor="#72480b" />
+                          </radialGradient>
+                          <radialGradient id="waxGoldInner" cx="38%" cy="32%" r="65%">
+                            <stop offset="0%" stopColor="#f3ca68" />
+                            <stop offset="60%" stopColor="#b98122" />
+                            <stop offset="100%" stopColor="#7d500e" />
+                          </radialGradient>
+                        </defs>
+                        {/* Organic uneven wax perimeter */}
+                        <path
+                          d="M55,5 C67,4 80,8 89,16 C98,25 105,37 104,51 C106,65 100,79 91,89 C81,99 67,106 53,104 C39,106 25,99 17,89 C8,79 4,65 6,51 C5,37 10,23 20,15 C30,7 43,4 55,5 Z"
+                          fill="url(#waxGoldOuter)"
+                          stroke="rgba(255,248,214,0.68)"
+                          strokeWidth="1.6"
+                        />
+                        {/* Embossed raised double rim */}
+                        <circle
+                          cx="55"
+                          cy="55"
+                          r="36"
+                          fill="url(#waxGoldInner)"
+                          stroke="rgba(78,44,4,0.48)"
+                          strokeWidth="2.2"
+                        />
+                        <circle
+                          cx="55"
+                          cy="55"
+                          r="32"
+                          fill="none"
+                          stroke="rgba(255,244,200,0.48)"
+                          strokeWidth="1.1"
+                        />
+                        {/* Glossy specular sheen */}
+                        <path
+                          d="M32 31 Q46 20 65 25"
+                          fill="none"
+                          stroke="rgba(255,255,245,0.58)"
+                          strokeWidth="2.6"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <span className="font-display relative z-10 text-xl font-bold tracking-wider text-amber-50 drop-shadow-[0_1px_2px_rgba(68,38,4,0.92)] sm:text-2xl">
                         {initials}
                       </span>
                     </div>
-                  </div>
+                  )}
+
+                  {/* Active Molten Wax Melting & Splitting Animation */}
+                  {stage === 'melting' && (
+                    <div className="animate-molten-pulse relative h-[96px] w-[96px]">
+                      {/* Incandescent liquid-gold heat core */}
+                      <motion.div
+                        initial={{ scale: 0.35, opacity: 0.95 }}
+                        animate={{ scale: 1.9, opacity: 0 }}
+                        transition={{ duration: 0.78, ease: [0.16, 1, 0.3, 1] }}
+                        className="pointer-events-none absolute inset-0 rounded-full"
+                        style={{
+                          background:
+                            'radial-gradient(circle, rgba(255,251,235,0.96) 0%, rgba(251,191,36,0.85) 36%, rgba(234,88,12,0.35) 66%, transparent 78%)',
+                        }}
+                      />
+
+                      {/* Left melting wax half softening & sliding downward */}
+                      <motion.div
+                        initial={{ x: 0, y: 0, rotate: 0, scaleY: 1, opacity: 1 }}
+                        animate={{ x: -16, y: 20, rotate: -14, scaleY: 1.24, scaleX: 0.88, opacity: 0 }}
+                        transition={{ duration: 0.76, ease: [0.36, 0, 0.66, 1] }}
+                        className="absolute inset-0"
+                        style={{
+                          clipPath: 'polygon(0 0, 52% 0, 44% 52%, 54% 100%, 0 100%)',
+                        }}
+                      >
+                        <div
+                          className="flex h-full w-full items-center justify-center rounded-full border border-amber-200/80"
+                          style={{
+                            background:
+                              'radial-gradient(circle at 40% 35%, #fef08a 0%, #f59e0b 45%, #b45309 88%)',
+                          }}
+                        >
+                          <span className="font-display text-xl font-bold tracking-wider text-amber-50 sm:text-2xl">
+                            {initials}
+                          </span>
+                        </div>
+                      </motion.div>
+
+                      {/* Right melting wax half softening & sliding downward */}
+                      <motion.div
+                        initial={{ x: 0, y: 0, rotate: 0, scaleY: 1, opacity: 1 }}
+                        animate={{ x: 18, y: 24, rotate: 16, scaleY: 1.28, scaleX: 0.86, opacity: 0 }}
+                        transition={{ duration: 0.76, ease: [0.36, 0, 0.66, 1] }}
+                        className="absolute inset-0"
+                        style={{
+                          clipPath: 'polygon(52% 0, 100% 0, 100% 100%, 54% 100%, 44% 52%)',
+                        }}
+                      >
+                        <div
+                          className="flex h-full w-full items-center justify-center rounded-full border border-amber-200/80"
+                          style={{
+                            background:
+                              'radial-gradient(circle at 60% 35%, #fef08a 0%, #f59e0b 45%, #b45309 88%)',
+                          }}
+                        >
+                          <span className="font-display text-xl font-bold tracking-wider text-amber-50 sm:text-2xl">
+                            {initials}
+                          </span>
+                        </div>
+                      </motion.div>
+
+                      {/* Glowing molten fissure seam */}
+                      <motion.svg
+                        viewBox="0 0 100 100"
+                        initial={{ opacity: 0, scaleY: 0.3 }}
+                        animate={{ opacity: [0, 1, 0.9, 0], scaleY: [0.3, 1.08, 1.15] }}
+                        transition={{ duration: 0.56, ease: 'easeOut' }}
+                        className="pointer-events-none absolute inset-0 h-full w-full"
+                      >
+                        <path
+                          d="M52 10 L46 38 L55 56 L47 76 L53 92"
+                          fill="none"
+                          stroke="#fffbeb"
+                          strokeWidth="3.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          style={{ filter: 'drop-shadow(0 0 8px #fbbf24)' }}
+                        />
+                      </motion.svg>
+
+                      {/* Viscous molten golden wax droplets running downward */}
+                      {MOLTEN_DRIPS.map((drip, idx) => (
+                        <span
+                          key={idx}
+                          aria-hidden="true"
+                          className="animate-molten-drip pointer-events-none absolute top-[58%] block rounded-b-full rounded-t-[40%]"
+                          style={
+                            {
+                              left: drip.left,
+                              width: `${drip.width}px`,
+                              height: `${drip.height}px`,
+                              background:
+                                'linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)',
+                              boxShadow: '0 0 12px rgba(251, 191, 36, 0.8)',
+                              '--drip-distance': drip.distance,
+                              '--drip-delay': drip.delay,
+                              '--drip-duration': drip.duration,
+                            } as CSSProperties
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
 
-            {/* Golden Sparkle Burst when Wax Seal Breaks */}
-            {stage !== 'sealed' && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-[54%] left-1/2 z-50"
-              >
-                {SEAL_BURST_SPARKS.map((spark, idx) => (
-                  <motion.span
-                    key={idx}
-                    initial={{ x: 0, y: 0, scale: 0.4, opacity: 1 }}
-                    animate={{ x: spark.x, y: spark.y, scale: 1.2, opacity: 0 }}
-                    transition={{ duration: 0.72, delay: spark.delay, ease: 'easeOut' }}
-                    className="absolute block rounded-full bg-amber-200 shadow-[0_0_12px_#fde68a]"
-                    style={{
-                      width: `${spark.size}px`,
-                      height: `${spark.size}px`,
-                    }}
-                  />
-                ))}
-              </div>
-            )}
+            {/* Full-envelope 60fps Golden Particle & Ember Burst Canvas */}
+            <canvas
+              ref={burstCanvasRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-12 z-50 h-[calc(100%+96px)] w-[calc(100%+96px)]"
+            />
           </div>
         </div>
 
-        {/* Primary "Tap to Open" CTA */}
+        {/* Primary "Break Wax Seal" CTA */}
         <div className="mt-8 flex flex-col items-center gap-3">
           <button
             type="button"
             onClick={handleOpen}
             disabled={stage !== 'sealed'}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#e5ba62] via-[#f4d78e] to-[#d9a646] px-8 py-3 text-sm font-semibold text-[#111927] shadow-[0_14px_36px_-10px_rgba(235,191,92,0.65)] transition-all duration-200 hover:brightness-105 active:scale-[0.98] disabled:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap"
+            className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#e5ba62] via-[#f4d78e] to-[#d9a646] px-8 py-3 text-sm font-semibold text-[#111927] shadow-[0_14px_36px_-10px_rgba(235,191,92,0.65)] transition-all duration-200 hover:brightness-105 active:scale-[0.98] disabled:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap"
           >
-            <MailOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{stage === 'sealed' ? t.tapToOpen : t.openingEnvelope}</span>
+            {stage === 'melting' ? (
+              <Flame className="h-4 w-4 shrink-0 animate-pulse" aria-hidden="true" />
+            ) : (
+              <MailOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {stage === 'sealed'
+                ? t.tapToOpen
+                : stage === 'melting'
+                  ? t.meltingWaxLabel
+                  : t.openingEnvelope}
+            </span>
           </button>
 
           {stage === 'sealed' && (

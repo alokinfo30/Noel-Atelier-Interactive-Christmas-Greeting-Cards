@@ -3,7 +3,10 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import type { CardTemplate } from '../data/cardTemplates';
 import type { PlacedSticker, StickerType } from '../data/stickerStamps';
-import type { TranslationBundle } from '../i18n/translations';
+import type {
+  PhotoFrameStyle,
+  TranslationBundle,
+} from '../i18n/translations';
 import { CardOrnamentIllustration } from './CardOrnamentIllustration';
 import { ScratchRevealBox } from './ScratchRevealBox';
 import { StickerArt } from './StickerArt';
@@ -15,6 +18,8 @@ interface GreetingCard3DProps {
   message: string;
   couponText: string;
   photoDataUrl: string | null;
+  photoFrameStyle: PhotoFrameStyle;
+  photoCaption: string;
   largeText: boolean;
   t: TranslationBundle;
   stickers: PlacedSticker[];
@@ -47,6 +52,8 @@ export function GreetingCard3D({
   message,
   couponText,
   photoDataUrl,
+  photoFrameStyle,
+  photoCaption,
   largeText,
   t,
   stickers,
@@ -326,24 +333,118 @@ export function GreetingCard3D({
                 </p>
 
                 {photoDataUrl ? (
-                  <div className="relative mt-4 mb-1 -rotate-2 transition-transform duration-300 hover:rotate-0">
-                    {/* Translucent golden washi tape accent */}
-                    <span
-                      aria-hidden="true"
-                      className="absolute -top-2.5 left-1/2 z-10 h-4 w-12 -translate-x-1/2 rotate-2 rounded-[2px] bg-amber-200/75 shadow-sm"
-                    />
-                    <div className="w-[136px] rounded-[4px] bg-[#faf7f0] p-2 pb-5 shadow-[0_14px_30px_rgba(0,0,0,0.5)] sm:w-[152px]">
-                      <div className="aspect-square w-full overflow-hidden rounded-[2px] bg-slate-200">
-                        <img
-                          src={photoDataUrl}
-                          alt="Uploaded festive Polaroid memory"
-                          className="h-full w-full object-cover"
+                  <div className="mt-3.5 mb-1 flex flex-col items-center">
+                    {photoFrameStyle === 'polaroid' && (
+                      <div className="relative -rotate-2 transition-transform duration-300 hover:rotate-0">
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-2.5 left-1/2 z-10 h-4 w-12 -translate-x-1/2 rotate-2 rounded-[2px] bg-amber-200/75 shadow-sm"
                         />
+                        <div className="w-[144px] rounded-[4px] bg-[#faf7f0] p-2 pb-5 shadow-[0_14px_30px_rgba(0,0,0,0.52)] sm:w-[160px]">
+                          <div className="aspect-square w-full overflow-hidden rounded-[2px] bg-slate-200">
+                            <img
+                              src={photoDataUrl}
+                              alt="Uploaded family Christmas portrait"
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <p className="font-calligraphy mt-1.5 truncate text-center text-lg leading-none text-[#2c251c]">
+                            {photoCaption.trim() || displayRecipient}
+                          </p>
+                        </div>
                       </div>
-                      <p className="font-calligraphy mt-1.5 truncate text-center text-lg leading-none text-[#2c251c]">
-                        {displayRecipient}
-                      </p>
-                    </div>
+                    )}
+
+                    {photoFrameStyle === 'gold-oval' && (
+                      <div className="relative flex flex-col items-center">
+                        <div
+                          className="relative h-[154px] w-[132px] rounded-full p-[3.5px] shadow-[0_16px_36px_rgba(0,0,0,0.58)] sm:h-[168px] sm:w-[144px]"
+                          style={{
+                            background:
+                              'linear-gradient(145deg, #fff3c4 0%, #e1b24a 36%, #9b6a16 70%, #f5d88b 100%)',
+                          }}
+                        >
+                          <div className="h-full w-full rounded-full border border-amber-950/50 bg-[#120d08] p-[3px]">
+                            <div className="h-full w-full overflow-hidden rounded-full border border-amber-200/70">
+                              <img
+                                src={photoDataUrl}
+                                alt="Uploaded family Christmas portrait"
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        {photoCaption.trim() && (
+                          <p
+                            className={`font-display mt-2 max-w-[180px] truncate text-xs font-medium italic tracking-wide ${template.kickerTextClass}`}
+                          >
+                            {photoCaption.trim()}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {photoFrameStyle === 'arch' && (
+                      <div className="relative flex flex-col items-center">
+                        <div
+                          className="relative h-[156px] w-[138px] rounded-t-full rounded-b-[10px] p-[3px] shadow-[0_16px_36px_rgba(0,0,0,0.56)] sm:h-[170px] sm:w-[150px]"
+                          style={{
+                            background:
+                              'linear-gradient(160deg, #fce8a8 0%, #c89432 50%, #f3d27d 100%)',
+                          }}
+                        >
+                          <div className="h-full w-full rounded-t-full rounded-b-[7px] bg-[#0e1522] p-[3px]">
+                            <div className="h-full w-full overflow-hidden rounded-t-full rounded-b-[5px] border border-amber-100/55">
+                              <img
+                                src={photoDataUrl}
+                                alt="Uploaded family Christmas portrait"
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        {photoCaption.trim() && (
+                          <p
+                            className={`font-display mt-2 max-w-[180px] truncate text-xs font-medium italic tracking-wide ${template.kickerTextClass}`}
+                          >
+                            {photoCaption.trim()}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {photoFrameStyle === 'foil-square' && (
+                      <div className="relative flex flex-col items-center">
+                        <div
+                          className="relative h-[142px] w-[142px] rounded-[8px] p-[3px] shadow-[0_16px_36px_rgba(0,0,0,0.56)] sm:h-[156px] sm:w-[156px]"
+                          style={{
+                            background:
+                              'linear-gradient(135deg, #fff1ba 0%, #d4a13c 45%, #8a5c12 78%, #f6db8f 100%)',
+                          }}
+                        >
+                          <div className="h-full w-full rounded-[5px] bg-[#0d1320] p-[4px]">
+                            <div className="h-full w-full overflow-hidden rounded-[2px] border border-amber-200/50">
+                              <img
+                                src={photoDataUrl}
+                                alt="Uploaded family Christmas portrait"
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        {photoCaption.trim() && (
+                          <p
+                            className={`font-display mt-2 max-w-[180px] truncate text-xs font-medium italic tracking-wide ${template.kickerTextClass}`}
+                          >
+                            {photoCaption.trim()}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-2.5 sm:mt-3">

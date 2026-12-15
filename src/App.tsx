@@ -15,6 +15,7 @@ import {
   detectBrowserLanguage,
   getLanguageMeta,
   type LanguageCode,
+  type PhotoFrameStyle,
 } from './i18n/translations';
 import {
   buildCompactCardUrl,
@@ -169,6 +170,8 @@ export default function App() {
   const [message, setMessage] = useState(initial.message);
   const [couponText, setCouponText] = useState(initial.couponText);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
+  const [photoFrameStyle, setPhotoFrameStyle] = useState<PhotoFrameStyle>('polaroid');
+  const [photoCaption, setPhotoCaption] = useState('');
   const [selectedCardId, setSelectedCardId] = useState(initial.cardId);
   const [copied, setCopied] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -447,6 +450,8 @@ export default function App() {
     setMessage(t.defaultWish);
     setCouponText(t.defaultCoupon);
     setPhotoDataUrl(null);
+    setPhotoFrameStyle('polaroid');
+    setPhotoCaption('');
     setStickers([]);
     setActiveStamp(null);
     setSelectedCardId(1);
@@ -637,6 +642,8 @@ export default function App() {
                 message={message}
                 couponText={couponText}
                 photoDataUrl={photoDataUrl}
+                photoFrameStyle={photoFrameStyle}
+                photoCaption={photoCaption}
                 largeText={largeText}
                 t={t}
                 stickers={stickers}
@@ -715,6 +722,8 @@ export default function App() {
                 message={message}
                 couponText={couponText}
                 photoDataUrl={photoDataUrl}
+                photoFrameStyle={photoFrameStyle}
+                photoCaption={photoCaption}
                 selectedTemplate={selectedTemplate}
                 language={language}
                 largeText={largeText}
@@ -727,6 +736,8 @@ export default function App() {
                 onMessageChange={setMessage}
                 onCouponChange={setCouponText}
                 onPhotoChange={setPhotoDataUrl}
+                onPhotoFrameStyleChange={setPhotoFrameStyle}
+                onPhotoCaptionChange={setPhotoCaption}
                 onShare={handleShare}
                 onReset={handleReset}
               />

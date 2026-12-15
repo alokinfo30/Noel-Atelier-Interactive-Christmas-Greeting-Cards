@@ -202,7 +202,7 @@ export function parseCardUrlParams(search: string) {
         cardId: typeof decoded.c === 'number' ? decoded.c : undefined,
         songId: typeof decoded.s === 'number' ? decoded.s : undefined,
         language: isSupportedLanguage(decoded.l) ? decoded.l : undefined,
-        message: typeof decoded.m === 'string' ? decoded.m.slice(0, 220) : undefined,
+        message: typeof decoded.m === 'string' ? decoded.m.slice(0, 280) : undefined,
         couponText: typeof decoded.p === 'string' ? decoded.p.slice(0, 90) : undefined,
         stickers: decoded.k ? decodeStickersFromParam(decoded.k) : [],
       };
@@ -232,7 +232,7 @@ export function parseCardUrlParams(search: string) {
     cardParam,
     songParam,
     language: isSupportedLanguage(langParam) ? langParam : undefined,
-    message: msgParam !== null && msgParam.trim() ? msgParam.slice(0, 220) : undefined,
+    message: msgParam !== null && msgParam.trim() ? msgParam.slice(0, 280) : undefined,
     couponText:
       couponParam !== null && couponParam.trim() ? couponParam.slice(0, 90) : undefined,
     stickers: decodeStickersFromParam(stampsParam),
