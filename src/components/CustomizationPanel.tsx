@@ -11,6 +11,10 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { CardTemplate } from '../data/cardTemplates';
+import {
+  METALLIC_FOIL_LIST,
+  type MetallicFoilId,
+} from '../data/metallicFoils';
 import type {
   LanguageCode,
   PhotoFrameStyle,
@@ -29,6 +33,7 @@ interface CustomizationPanelProps {
   photoDataUrl: string | null;
   photoFrameStyle: PhotoFrameStyle;
   photoCaption: string;
+  foilFinish: MetallicFoilId;
   selectedTemplate: CardTemplate;
   language: LanguageCode;
   largeText: boolean;
@@ -43,6 +48,7 @@ interface CustomizationPanelProps {
   onPhotoChange: (dataUrl: string | null) => void;
   onPhotoFrameStyleChange: (style: PhotoFrameStyle) => void;
   onPhotoCaptionChange: (caption: string) => void;
+  onFoilFinishChange: (foil: MetallicFoilId) => void;
   onShare: () => void;
   onReset: () => void;
 }
@@ -78,6 +84,7 @@ export function CustomizationPanel({
   photoDataUrl,
   photoFrameStyle,
   photoCaption,
+  foilFinish,
   selectedTemplate,
   language,
   largeText,
@@ -92,6 +99,7 @@ export function CustomizationPanel({
   onPhotoChange,
   onPhotoFrameStyleChange,
   onPhotoCaptionChange,
+  onFoilFinishChange,
   onShare,
   onReset,
 }: CustomizationPanelProps) {
@@ -249,6 +257,42 @@ export function CustomizationPanel({
                 placeholder={t.senderPlaceholder}
                 className={`mt-1.5 min-h-[46px] w-full rounded-xl border border-white/15 bg-[#060e1c]/80 px-3.5 py-2.5 text-slate-100 placeholder:text-slate-400/75 transition-colors hover:border-amber-200/35 focus:border-amber-300/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/40 ${inputTextClass}`}
               />
+            </div>
+          </div>
+
+          {/* 3D Metallic Foil Finish Selector (24K Gold / Rose Gold / Platinum Silver) */}
+          <div>
+            <span className={`block ${labelTextClass}`}>
+              {t.foilFinishLabel}
+            </span>
+            <div
+              role="group"
+              aria-label={t.foilFinishLabel}
+              className="mt-2 grid grid-cols-3 gap-1.5 rounded-xl border border-white/10 bg-[#060e1c]/80 p-1.5"
+            >
+              {METALLIC_FOIL_LIST.map((item) => {
+                const isActive = foilFinish === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => onFoilFinishChange(item.id)}
+                    className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border px-2 py-2 text-xs font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap ${
+                      isActive
+                        ? 'border-amber-200/60 bg-white/10 text-white shadow-sm'
+                        : 'border-transparent text-slate-300 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 rounded-full border border-white/40 shadow-inner"
+                      style={{ backgroundImage: item.swatchGradient }}
+                    />
+                    <span className="truncate">{t.foilFinishes[item.id]}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

@@ -5,6 +5,7 @@ import {
   CARD_TEMPLATES,
   getTemplateById,
 } from './data/cardTemplates';
+import type { MetallicFoilId } from './data/metallicFoils';
 import {
   MAX_PLACED_STICKERS,
   type PlacedSticker,
@@ -45,6 +46,7 @@ interface InitialCardState {
   songId: number;
   language: LanguageCode;
   stickers: PlacedSticker[];
+  foilFinish: MetallicFoilId;
   openedFromSharedLink: boolean;
 }
 
@@ -62,6 +64,7 @@ function readInitialStateFromUrl(): InitialCardState {
       songId: 1,
       language: browserLang,
       stickers: [],
+      foilFinish: 'gold',
       openedFromSharedLink: false,
     };
   }
@@ -80,6 +83,7 @@ function readInitialStateFromUrl(): InitialCardState {
       songId: 1,
       language,
       stickers: [],
+      foilFinish: 'gold',
       openedFromSharedLink: false,
     };
   }
@@ -129,6 +133,7 @@ function readInitialStateFromUrl(): InitialCardState {
     songId: parsedSongId,
     language,
     stickers: parsed.stickers ?? [],
+    foilFinish: parsed.foilFinish ?? 'gold',
     openedFromSharedLink:
       parsed.hasSharedData && Boolean(parsed.recipientName?.trim()),
   };
@@ -172,6 +177,7 @@ export default function App() {
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [photoFrameStyle, setPhotoFrameStyle] = useState<PhotoFrameStyle>('polaroid');
   const [photoCaption, setPhotoCaption] = useState('');
+  const [foilFinish, setFoilFinish] = useState<MetallicFoilId>(initial.foilFinish);
   const [selectedCardId, setSelectedCardId] = useState(initial.cardId);
   const [copied, setCopied] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -248,6 +254,7 @@ export default function App() {
         couponText,
         defaultCoupon: t.defaultCoupon,
         stickers,
+        foilFinish,
       }),
     [
       recipientName,
@@ -260,6 +267,7 @@ export default function App() {
       couponText,
       t.defaultCoupon,
       stickers,
+      foilFinish,
     ]
   );
 
@@ -332,8 +340,8 @@ export default function App() {
     jukeboxRef.current?.setVolume(nextVol);
   }, []);
 
-  const handleEnvelopeOpenStart = useCallback(() => {
-    void jukeboxRef.current?.playEnvelopeOpenChime();
+  const handleEnvelopeOpenStart = useCallback((reducedMotion: boolean) => {
+    void jukeboxRef.current?.playEnvelopeOpenChime(reducedMotion);
   }, []);
 
   const triggerMagicSnowAndSleigh = useCallback(() => {
@@ -452,6 +460,7 @@ export default function App() {
     setPhotoDataUrl(null);
     setPhotoFrameStyle('polaroid');
     setPhotoCaption('');
+    setFoilFinish('gold');
     setStickers([]);
     setActiveStamp(null);
     setSelectedCardId(1);
@@ -517,6 +526,7 @@ export default function App() {
         {showEnvelope && (
           <LuxuryEnvelopeIntro
             template={selectedTemplate}
+            foilFinish={foilFinish}
             recipientName={recipientName}
             senderName={senderName}
             t={t}
@@ -637,6 +647,7 @@ export default function App() {
             <div className="flex flex-col items-center lg:col-span-6">
               <GreetingCard3D
                 template={selectedTemplate}
+                foilFinish={foilFinish}
                 recipientName={recipientName}
                 senderName={senderName}
                 message={message}
@@ -724,6 +735,7 @@ export default function App() {
                 photoDataUrl={photoDataUrl}
                 photoFrameStyle={photoFrameStyle}
                 photoCaption={photoCaption}
+                foilFinish={foilFinish}
                 selectedTemplate={selectedTemplate}
                 language={language}
                 largeText={largeText}
@@ -738,6 +750,7 @@ export default function App() {
                 onPhotoChange={setPhotoDataUrl}
                 onPhotoFrameStyleChange={setPhotoFrameStyle}
                 onPhotoCaptionChange={setPhotoCaption}
+                onFoilFinishChange={setFoilFinish}
                 onShare={handleShare}
                 onReset={handleReset}
               />

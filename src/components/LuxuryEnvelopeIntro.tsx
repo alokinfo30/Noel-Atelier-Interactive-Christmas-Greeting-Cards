@@ -2,15 +2,17 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Flame, MailOpen } from 'lucide-react';
 import type { CardTemplate } from '../data/cardTemplates';
+import { METALLIC_FOILS, type MetallicFoilId } from '../data/metallicFoils';
 import type { TranslationBundle } from '../i18n/translations';
 
 interface LuxuryEnvelopeIntroProps {
   template: CardTemplate;
+  foilFinish: MetallicFoilId;
   recipientName: string;
   senderName: string;
   t: TranslationBundle;
   largeText: boolean;
-  onStartOpen: () => void;
+  onStartOpen: (reducedMotion: boolean) => void;
   onComplete: () => void;
 }
 
@@ -95,15 +97,6 @@ const MOLTEN_DRIPS = [
   { left: '76%', width: 8, height: 20, distance: '32px', delay: '0.07s', duration: '0.68s' },
 ];
 
-const PARTICLE_COLORS = [
-  '#fffbeb',
-  '#fef08a',
-  '#fcd34d',
-  '#f59e0b',
-  '#ea8c1b',
-  '#fde68a',
-];
-
 function drawFourPointStar(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -131,6 +124,7 @@ function drawFourPointStar(
 
 export function LuxuryEnvelopeIntro({
   template,
+  foilFinish,
   recipientName,
   senderName,
   t,
@@ -144,6 +138,7 @@ export function LuxuryEnvelopeIntro({
   const rafRef = useRef<number | null>(null);
 
   const palette = getEnvelopePalette(template.id);
+  const foil = METALLIC_FOILS[foilFinish];
   const displayRecipient = recipientName.trim() || t.defaultRecipient;
   const initials = getInitials(recipientName.trim() || 'N');
 
@@ -206,7 +201,7 @@ export function LuxuryEnvelopeIntro({
         gravity: isDroplet ? 0.14 : 0.055,
         drag: isDroplet ? 0.975 : 0.962,
         kind: isDroplet ? 'droplet' : isStar ? 'star' : 'orb',
-        hue: PARTICLE_COLORS[i % PARTICLE_COLORS.length],
+        hue: foil.moltenParticleColors[i % foil.moltenParticleColors.length],
         rotation: Math.random() * Math.PI,
         spin: (Math.random() - 0.5) * 0.14,
       });
@@ -218,14 +213,15 @@ export function LuxuryEnvelopeIntro({
     const renderFrame = () => {
       ctx.clearRect(0, 0, width, height);
 
-      // Expanding golden molten heat ring
+      // Expanding metallic molten heat ring
       if (shockwaveAlpha > 0.01) {
         ctx.save();
         ctx.beginPath();
         ctx.arc(originX, originY, shockwaveRadius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(253, 224, 71, ${shockwaveAlpha})`;
+        ctx.strokeStyle = foil.moltenParticleColors[1];
+        ctx.globalAlpha = shockwaveAlpha;
         ctx.lineWidth = Math.max(1, 3.2 * shockwaveAlpha);
-        ctx.shadowColor = 'rgba(245, 158, 11, 0.9)';
+        ctx.shadowColor = foil.moltenParticleColors[3];
         ctx.shadowBlur = 18;
         ctx.stroke();
         ctx.restore();
@@ -248,7 +244,7 @@ export function LuxuryEnvelopeIntro({
         ctx.save();
         ctx.globalAlpha = p.alpha;
         ctx.fillStyle = p.hue;
-        ctx.shadowColor = '#f59e0b';
+        ctx.shadowColor = foil.moltenParticleColors[3];
         ctx.shadowBlur = p.kind === 'star' ? 14 : 10;
 
         if (p.kind === 'star') {
@@ -281,16 +277,16 @@ export function LuxuryEnvelopeIntro({
         rafRef.current = null;
       }
     };
-  }, [stage]);
+  }, [stage, foil]);
 
   const handleOpen = () => {
     if (stage !== 'sealed') return;
-    onStartOpen();
-    setStage('melting');
-
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    onStartOpen(prefersReduced);
+    setStage('melting');
 
     if (prefersReduced) {
       const tFast1 = window.setTimeout(() => setStage('opening'), 160);
@@ -399,7 +395,7 @@ export function LuxuryEnvelopeIntro({
               }
               transition={{ duration: 0.78, ease: [0.16, 1, 0.3, 1] }}
               className="pointer-events-none absolute inset-x-4 top-3 bottom-4 z-10 overflow-hidden rounded-xl p-[2px] shadow-[0_14px_40px_rgba(245,208,118,0.45)]"
-              style={{ backgroundImage: template.borderGradient }}
+              style={{ backgroundImage: foil.borderGradient }}
             >
               <div
                 className="relative flex h-full w-full flex-col items-center justify-center rounded-[10px] px-4 text-center"
@@ -528,15 +524,15 @@ export function LuxuryEnvelopeIntro({
                       >
                         <defs>
                           <radialGradient id="waxGoldOuter" cx="32%" cy="26%" r="72%">
-                            <stop offset="0%" stopColor="#fff6cc" />
-                            <stop offset="32%" stopColor="#eab94f" />
-                            <stop offset="72%" stopColor="#b57d1e" />
-                            <stop offset="100%" stopColor="#72480b" />
+                            <stop offset="0%" stopColor={foil.waxOuterStops[0]} />
+                            <stop offset="32%" stopColor={foil.waxOuterStops[1]} />
+                            <stop offset="72%" stopColor={foil.waxOuterStops[2]} />
+                            <stop offset="100%" stopColor={foil.waxOuterStops[3]} />
                           </radialGradient>
                           <radialGradient id="waxGoldInner" cx="38%" cy="32%" r="65%">
-                            <stop offset="0%" stopColor="#f3ca68" />
-                            <stop offset="60%" stopColor="#b98122" />
-                            <stop offset="100%" stopColor="#7d500e" />
+                            <stop offset="0%" stopColor={foil.waxInnerStops[0]} />
+                            <stop offset="60%" stopColor={foil.waxInnerStops[1]} />
+                            <stop offset="100%" stopColor={foil.waxInnerStops[2]} />
                           </radialGradient>
                         </defs>
                         {/* Organic uneven wax perimeter */}

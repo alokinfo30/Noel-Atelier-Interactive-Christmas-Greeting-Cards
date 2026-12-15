@@ -1,3 +1,5 @@
+import type { MetallicFoilId } from '../data/metallicFoils';
+
 export type LanguageCode =
   | 'en'
   | 'hi'
@@ -112,6 +114,8 @@ export interface TranslationBundle {
   dragToPanHint: string;
   frameStyles: Record<PhotoFrameStyle, string>;
   meltingWaxLabel: string;
+  foilFinishLabel: string;
+  foilFinishes: Record<MetallicFoilId, string>;
   shareCard: string;
   linkCopied: string;
   shareHint: string;
@@ -241,6 +245,12 @@ const EN: TranslationBundle = {
     'gold-oval': 'Heirloom Oval',
     arch: 'Winter Arch',
     'foil-square': 'Gilded Gallery',
+  },
+  foilFinishLabel: '3D Metallic Foil Finish',
+  foilFinishes: {
+    gold: '24K Gold',
+    'rose-gold': 'Rose Gold',
+    platinum: 'Platinum Silver',
   },
   shareCard: 'Share Card',
   linkCopied: 'Link Copied — Ready to Share',

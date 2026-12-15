@@ -5,6 +5,11 @@ import {
 } from '../data/stickerStamps';
 import type { LanguageCode } from '../i18n/translations';
 import { isSupportedLanguage } from '../i18n/translations';
+import {
+  METALLIC_FOILS,
+  foilIdFromShortCode,
+  type MetallicFoilId,
+} from '../data/metallicFoils';
 
 export interface CompactCardPayload {
   /** recipientName */
@@ -23,6 +28,8 @@ export interface CompactCardPayload {
   p?: string;
   /** encoded stickers */
   k?: string;
+  /** metallic foil finish shortCode: g | r | p */
+  fl?: 'g' | 'r' | 'p';
 }
 
 // --- Lossless UTF-8 LZ-Byte Compression -> URL-Safe Base64 ---
@@ -158,6 +165,7 @@ export function buildCompactCardUrl(options: {
   couponText: string;
   defaultCoupon: string;
   stickers: PlacedSticker[];
+  foilFinish: MetallicFoilId;
 }): string {
   if (typeof window === 'undefined') return '';
 
@@ -167,6 +175,9 @@ export function buildCompactCardUrl(options: {
   if (options.cardId !== 1) payload.c = options.cardId;
   if (options.songId !== 1) payload.s = options.songId;
   if (options.language !== 'en') payload.l = options.language;
+  if (options.foilFinish !== 'gold') {
+    payload.fl = METALLIC_FOILS[options.foilFinish].shortCode;
+  }
 
   const trimmedMsg = options.message.trim();
   if (trimmedMsg && trimmedMsg !== options.defaultMessage.trim()) {
@@ -205,6 +216,7 @@ export function parseCardUrlParams(search: string) {
         message: typeof decoded.m === 'string' ? decoded.m.slice(0, 280) : undefined,
         couponText: typeof decoded.p === 'string' ? decoded.p.slice(0, 90) : undefined,
         stickers: decoded.k ? decodeStickersFromParam(decoded.k) : [],
+        foilFinish: foilIdFromShortCode(decoded.fl),
       };
     }
   }
@@ -218,9 +230,17 @@ export function parseCardUrlParams(search: string) {
   const couponParam = params.get('coupon');
   const langParam = params.get('lang');
   const stampsParam = params.get('stamps');
+  const foilParam = params.get('foil');
 
   const hasLegacy = Boolean(
-    toParam || fromParam || cardParam || msgParam || couponParam || stampsParam || langParam
+    toParam ||
+      fromParam ||
+      cardParam ||
+      msgParam ||
+      couponParam ||
+      stampsParam ||
+      langParam ||
+      foilParam
   );
 
   if (!hasLegacy) return null;
@@ -236,6 +256,7 @@ export function parseCardUrlParams(search: string) {
     couponText:
       couponParam !== null && couponParam.trim() ? couponParam.slice(0, 90) : undefined,
     stickers: decodeStickersFromParam(stampsParam),
+    foilFinish: foilIdFromShortCode(foilParam),
   };
 }
 

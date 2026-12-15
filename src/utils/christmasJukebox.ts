@@ -488,30 +488,268 @@ export class ChristmasJukebox {
     }
   }
 
-  // Magical ascending celesta sparkle chime when opening the wax-sealed envelope
-  async playEnvelopeOpenChime() {
+  // Helper: create a shaped procedural noise buffer for tactile paper/wax foley
+  private createNoiseBuffer(
+    ctx: AudioContext,
+    durationSec: number,
+    shaper: (sampleIndex: number, totalSamples: number, white: number) => number
+  ): AudioBuffer {
+    const sampleRate = ctx.sampleRate;
+    const totalSamples = Math.max(1, Math.floor(sampleRate * durationSec));
+    const buffer = ctx.createBuffer(2, totalSamples, sampleRate);
+
+    for (let ch = 0; ch < 2; ch += 1) {
+      const data = buffer.getChannelData(ch);
+      for (let i = 0; i < totalSamples; i += 1) {
+        const white = Math.random() * 2 - 1;
+        data[i] = shaper(i, totalSamples, white);
+      }
+    }
+    return buffer;
+  }
+
+  // Synthesize crisp brittle wax seal crack + warm molten sizzle
+  private scheduleWaxCrack(ctx: AudioContext, startTime: number, dest: AudioNode) {
+    // 1. Sharp wax snap transient
+    const snapBuf = this.createNoiseBuffer(ctx, 0.085, (i, total, white) => {
+      const t = i / total;
+      const env = Math.pow(1 - t, 4.5);
+      // Micro double-crack fracture
+      const secondCrack = t > 0.28 && t < 0.45 ? 1.45 : 1;
+      return white * env * secondCrack;
+    });
+    const snapSrc = ctx.createBufferSource();
+    snapSrc.buffer = snapBuf;
+
+    const snapFilter = ctx.createBiquadFilter();
+    snapFilter.type = 'bandpass';
+    snapFilter.frequency.setValueAtTime(2400, startTime);
+    snapFilter.frequency.exponentialRampToValueAtTime(1100, startTime + 0.08);
+    snapFilter.Q.setValueAtTime(1.8, startTime);
+
+    const snapGain = ctx.createGain();
+    snapGain.gain.setValueAtTime(0.42, startTime);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.085);
+
+    snapSrc.connect(snapFilter);
+    snapFilter.connect(snapGain);
+    snapGain.connect(dest);
+    snapSrc.start(startTime);
+
+    // 2. Subtle deep seal-release thump
+    const thumpOsc = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thumpOsc.type = 'triangle';
+    thumpOsc.frequency.setValueAtTime(145, startTime);
+    thumpOsc.frequency.exponentialRampToValueAtTime(48, startTime + 0.07);
+    thumpGain.gain.setValueAtTime(0.18, startTime);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.075);
+    thumpOsc.connect(thumpGain);
+    thumpGain.connect(dest);
+    thumpOsc.start(startTime);
+    thumpOsc.stop(startTime + 0.08);
+
+    // 3. Soft incandescent molten wax crackle
+    const sizzleBuf = this.createNoiseBuffer(ctx, 0.46, (i, total, white) => {
+      const t = i / total;
+      const env = Math.sin(Math.min(1, t * 4) * (Math.PI / 2)) * Math.pow(1 - t, 1.8);
+      const pop = Math.random() > 0.985 ? 2.4 : 0.45;
+      return white * env * pop;
+    });
+    const sizzleSrc = ctx.createBufferSource();
+    sizzleSrc.buffer = sizzleBuf;
+
+    const sizzleFilter = ctx.createBiquadFilter();
+    sizzleFilter.type = 'highpass';
+    sizzleFilter.frequency.setValueAtTime(4200, startTime);
+
+    const sizzleGain = ctx.createGain();
+    sizzleGain.gain.setValueAtTime(0.14, startTime + 0.03);
+    sizzleGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.48);
+
+    sizzleSrc.connect(sizzleFilter);
+    sizzleFilter.connect(sizzleGain);
+    sizzleGain.connect(dest);
+    sizzleSrc.start(startTime + 0.02);
+  }
+
+  // Synthesize fibrous luxury envelope ripping / unsealing sound
+  private scheduleEnvelopeRip(ctx: AudioContext, startTime: number, dest: AudioNode) {
+    const duration = 0.46;
+    let pinkB0 = 0;
+    let pinkB1 = 0;
+    let pinkB2 = 0;
+
+    // Rapid stochastic fiber-tear impulses modulated over the rip arc
+    const ripBuf = this.createNoiseBuffer(ctx, duration, (i, total, white) => {
+      const t = i / total;
+      // Pink-ish warmth filter
+      pinkB0 = 0.997 * pinkB0 + white * 0.029;
+      pinkB1 = 0.985 * pinkB1 + white * 0.032;
+      pinkB2 = 0.95 * pinkB2 + white * 0.048;
+      const warmNoise = pinkB0 + pinkB1 + pinkB2 + white * 0.48;
+
+      // Fiber tear flutter (irregular 38-62Hz tearing grain)
+      const flutter =
+        0.55 +
+        0.45 *
+          Math.sin(t * Math.PI * 36 + Math.sin(t * Math.PI * 11) * 2.2) *
+          (0.75 + Math.random() * 0.45);
+      // Smooth attack, energetic middle tear, crisp release tail
+      const attack = Math.min(1, t / 0.08);
+      const release = Math.pow(1 - Math.max(0, (t - 0.58) / 0.42), 1.6);
+      return warmNoise * flutter * attack * release * 0.85;
+    });
+
+    const ripSrc = ctx.createBufferSource();
+    ripSrc.buffer = ripBuf;
+
+    // Primary fibrous tear bandpass sweeping upward as seam opens
+    const tearBand = ctx.createBiquadFilter();
+    tearBand.type = 'bandpass';
+    tearBand.frequency.setValueAtTime(1150, startTime);
+    tearBand.frequency.linearRampToValueAtTime(2850, startTime + duration * 0.52);
+    tearBand.frequency.exponentialRampToValueAtTime(1450, startTime + duration);
+    tearBand.Q.setValueAtTime(1.45, startTime);
+
+    const tearGain = ctx.createGain();
+    tearGain.gain.setValueAtTime(0.001, startTime);
+    tearGain.gain.linearRampToValueAtTime(0.46, startTime + 0.045);
+    tearGain.gain.setValueAtTime(0.42, startTime + duration * 0.62);
+    tearGain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+    // Secondary crisp upper paper-edge crackle
+    const edgeHigh = ctx.createBiquadFilter();
+    edgeHigh.type = 'highpass';
+    edgeHigh.frequency.setValueAtTime(3400, startTime);
+
+    const edgeGain = ctx.createGain();
+    edgeGain.gain.setValueAtTime(0.18, startTime);
+    edgeGain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+    // Warm heavyweight stock body resonance
+    const bodyBand = ctx.createBiquadFilter();
+    bodyBand.type = 'bandpass';
+    bodyBand.frequency.setValueAtTime(420, startTime);
+    bodyBand.Q.setValueAtTime(1.1, startTime);
+
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.setValueAtTime(0.24, startTime);
+    bodyGain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+    ripSrc.connect(tearBand);
+    tearBand.connect(tearGain);
+    tearGain.connect(dest);
+
+    ripSrc.connect(edgeHigh);
+    edgeHigh.connect(edgeGain);
+    edgeGain.connect(dest);
+
+    ripSrc.connect(bodyBand);
+    bodyBand.connect(bodyGain);
+    bodyGain.connect(dest);
+
+    ripSrc.start(startTime);
+  }
+
+  // Synthesize heavyweight cotton cardstock rustling & sliding out of the velvet pocket
+  private schedulePaperRustleSlide(
+    ctx: AudioContext,
+    startTime: number,
+    dest: AudioNode
+  ) {
+    const duration = 0.68;
+    let prev = 0;
+
+    const slideBuf = this.createNoiseBuffer(ctx, duration, (i, total, white) => {
+      const t = i / total;
+      // Smooth slight low-pass interpolation for silky cotton-paper friction
+      prev = prev * 0.58 + white * 0.42;
+
+      // Two organic rustle swells: initial friction pull + card clearing pocket lip
+      const swell1 = Math.sin(Math.min(1, t / 0.58) * Math.PI);
+      const swell2 = t > 0.46 ? Math.sin(((t - 0.46) / 0.54) * Math.PI) * 0.72 : 0;
+      const microCrease = 0.84 + 0.16 * Math.sin(t * Math.PI * 19);
+      return prev * (swell1 * 0.9 + swell2) * microCrease;
+    });
+
+    const slideSrc = ctx.createBufferSource();
+    slideSrc.buffer = slideBuf;
+
+    const frictionFilter = ctx.createBiquadFilter();
+    frictionFilter.type = 'bandpass';
+    frictionFilter.frequency.setValueAtTime(760, startTime);
+    frictionFilter.frequency.exponentialRampToValueAtTime(2150, startTime + 0.34);
+    frictionFilter.frequency.exponentialRampToValueAtTime(1050, startTime + duration);
+    frictionFilter.Q.setValueAtTime(0.95, startTime);
+
+    const slideGain = ctx.createGain();
+    slideGain.gain.setValueAtTime(0.001, startTime);
+    slideGain.gain.linearRampToValueAtTime(0.38, startTime + 0.12);
+    slideGain.gain.linearRampToValueAtTime(0.28, startTime + 0.44);
+    slideGain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+    // Subtle crisp paper air sheen
+    const airFilter = ctx.createBiquadFilter();
+    airFilter.type = 'bandpass';
+    airFilter.frequency.setValueAtTime(3600, startTime);
+    airFilter.Q.setValueAtTime(0.8, startTime);
+
+    const airGain = ctx.createGain();
+    airGain.gain.setValueAtTime(0.11, startTime + 0.08);
+    airGain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+    slideSrc.connect(frictionFilter);
+    frictionFilter.connect(slideGain);
+    slideGain.connect(dest);
+
+    slideSrc.connect(airFilter);
+    airFilter.connect(airGain);
+    airGain.connect(dest);
+
+    slideSrc.start(startTime);
+  }
+
+  // Choreographed envelope opening foley (wax crack + rip + paper rustle slide) + celesta reveal chime
+  async playEnvelopeOpenChime(reducedMotion = false) {
     const ctx = this.ensureContext();
     if (!ctx || !this.sfxGain) return;
     if (ctx.state === 'suspended') {
       await ctx.resume().catch(() => {});
     }
 
+    const base = ctx.currentTime + 0.01;
+    const dest = this.sfxGain;
+
+    // 1. Wax seal crack & molten sizzle right on click
+    this.scheduleWaxCrack(ctx, base, dest);
+
+    // 2. Envelope seam ripping as the flap breaks loose & opens
+    const ripOffset = reducedMotion ? 0.12 : 0.72;
+    this.scheduleEnvelopeRip(ctx, base + ripOffset, dest);
+
+    // 3. Heavyweight cotton card rustling & sliding out of the velvet pocket
+    const rustleOffset = reducedMotion ? 0.28 : 1.32;
+    this.schedulePaperRustleSlide(ctx, base + rustleOffset, dest);
+
+    // 4. Warm ascending celesta sparkle chime blooming as the card rises
+    const chimeOffset = reducedMotion ? 0.22 : 1.38;
     const chord = [C5, E5, G5, A5, 1046.5];
     chord.forEach((freq, idx) => {
-      const startTime = ctx.currentTime + idx * 0.085;
+      const startTime = base + chimeOffset + idx * 0.085;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, startTime);
 
       gain.gain.setValueAtTime(0.0001, startTime);
-      gain.gain.linearRampToValueAtTime(0.16, startTime + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 1.1);
+      gain.gain.linearRampToValueAtTime(0.15, startTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 1.05);
 
       osc.connect(gain);
-      gain.connect(this.sfxGain!);
+      gain.connect(dest);
       osc.start(startTime);
-      osc.stop(startTime + 1.15);
+      osc.stop(startTime + 1.1);
     });
   }
 

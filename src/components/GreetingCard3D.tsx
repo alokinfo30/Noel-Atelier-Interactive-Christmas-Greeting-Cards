@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEven
 import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import type { CardTemplate } from '../data/cardTemplates';
+import { METALLIC_FOILS, type MetallicFoilId } from '../data/metallicFoils';
 import type { PlacedSticker, StickerType } from '../data/stickerStamps';
 import type {
   PhotoFrameStyle,
@@ -13,6 +14,7 @@ import { StickerArt } from './StickerArt';
 
 interface GreetingCard3DProps {
   template: CardTemplate;
+  foilFinish: MetallicFoilId;
   recipientName: string;
   senderName: string;
   message: string;
@@ -47,6 +49,7 @@ const BOKEH_ORBS = [
 
 export function GreetingCard3D({
   template,
+  foilFinish,
   recipientName,
   senderName,
   message,
@@ -73,6 +76,19 @@ export function GreetingCard3D({
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
   const cardSurfaceRef = useRef<HTMLDivElement | null>(null);
   const draggingStickerRef = useRef<string | null>(null);
+
+  const foil = METALLIC_FOILS[foilFinish];
+  const isLight = template.isLightSurface;
+  const foilAccentHex = isLight ? foil.accentHexLight : foil.accentHexDark;
+  const foilInnerBorder = isLight ? foil.innerBorderLight : foil.innerBorderDark;
+  const foilTextGradient = isLight ? foil.textFoilLight : foil.textFoilDark;
+  const foilTextShadow = isLight ? foil.textShadowLight : foil.textShadowDark;
+  const foilKickerHex = isLight ? foil.kickerHexLight : foil.kickerHexDark;
+  const foilDividerGradient = isLight
+    ? foil.dividerGradientLight
+    : foil.dividerGradientDark;
+  // Dynamic metallic foil sheen position responds smoothly to 3D pointer tilt
+  const foilBgPosition = `${Math.round(tilt.glareX)}% ${Math.round(tilt.glareY)}%`;
 
   const displayRecipient = recipientName.trim() || t.defaultRecipient;
   const displaySender = senderName.trim()
@@ -177,12 +193,12 @@ export function GreetingCard3D({
           transform: `rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
         }}
       >
-        {/* Animated outer metallic foil frame */}
+        {/* Animated outer 3D metallic foil frame */}
         <div
-          className="animate-foil-border rounded-[22px] p-[2.5px] transition-shadow duration-500"
+          className="animate-foil-border rounded-[22px] p-[3px] transition-shadow duration-500"
           style={{
-            backgroundImage: template.borderGradient,
-            boxShadow: template.outerGlowShadow,
+            backgroundImage: foil.borderGradient,
+            boxShadow: foil.outerGlowShadow,
           }}
         >
           {/* Inner card body: fluid height so Polaroid + Scratch + Large Text never clip */}
@@ -280,7 +296,7 @@ export function GreetingCard3D({
                   >
                     <path
                       d="M8 0 L9.4 6.6 L16 8 L9.4 9.4 L8 16 L6.6 9.4 L0 8 L6.6 6.6 Z"
-                      fill={template.accentHex}
+                      fill={foilAccentHex}
                     />
                   </svg>
                 ))}
@@ -291,43 +307,44 @@ export function GreetingCard3D({
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 transition-opacity duration-300"
               style={{
-                opacity: tilt.active ? 0.22 : 0.07,
-                background: `radial-gradient(circle at ${tilt.glareX}% ${tilt.glareY}%, rgba(255, 252, 240, 0.9) 0%, rgba(255, 244, 210, 0.16) 34%, transparent 68%)`,
+                opacity: tilt.active ? 0.25 : 0.08,
+                background: `radial-gradient(circle at ${tilt.glareX}% ${tilt.glareY}%, ${foil.glareRgba} 0%, rgba(255, 250, 236, 0.14) 36%, transparent 68%)`,
               }}
             />
 
-            {/* Delicate inner stationery frame */}
+            {/* Delicate inner metallic foil stationery frame */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-3.5 rounded-[12px] border sm:inset-5"
-              style={{ borderColor: template.innerBorderColor }}
+              style={{ borderColor: foilInnerBorder }}
             >
               <span
                 className="absolute -top-px -left-px h-3.5 w-3.5 rounded-tl-[4px] border-t-2 border-l-2"
-                style={{ borderColor: template.accentHex }}
+                style={{ borderColor: foilAccentHex }}
               />
               <span
                 className="absolute -top-px -right-px h-3.5 w-3.5 rounded-tr-[4px] border-t-2 border-r-2"
-                style={{ borderColor: template.accentHex }}
+                style={{ borderColor: foilAccentHex }}
               />
               <span
                 className="absolute -bottom-px -left-px h-3.5 w-3.5 rounded-bl-[4px] border-b-2 border-l-2"
-                style={{ borderColor: template.accentHex }}
+                style={{ borderColor: foilAccentHex }}
               />
               <span
                 className="absolute -bottom-px -right-px h-3.5 w-3.5 rounded-br-[4px] border-b-2 border-r-2"
-                style={{ borderColor: template.accentHex }}
+                style={{ borderColor: foilAccentHex }}
               />
             </div>
 
             {/* Foreground card content */}
             <div className="card-layer-elevated relative z-10 flex h-full min-h-[560px] flex-col items-center justify-between px-6 py-8 text-center sm:min-h-[620px] sm:px-10 sm:py-10">
-              {/* Top Header + Either Uploaded Festive Polaroid Frame OR Glowing Ornament */}
+              {/* Top Header + Either Uploaded Family Portrait Frame OR Glowing Ornament */}
               <div className="flex flex-col items-center">
                 <p
                   className={`font-ui font-medium tracking-[0.22em] uppercase ${
                     largeText ? 'text-xs' : 'text-[11px]'
-                  } ${template.kickerTextClass}`}
+                  }`}
+                  style={{ color: foilKickerHex }}
                 >
                   {t.seasonsGreetings}
                 </p>
@@ -361,12 +378,14 @@ export function GreetingCard3D({
                         <div
                           className="relative h-[154px] w-[132px] rounded-full p-[3.5px] shadow-[0_16px_36px_rgba(0,0,0,0.58)] sm:h-[168px] sm:w-[144px]"
                           style={{
-                            background:
-                              'linear-gradient(145deg, #fff3c4 0%, #e1b24a 36%, #9b6a16 70%, #f5d88b 100%)',
+                            background: foil.portraitBezelGradient,
                           }}
                         >
-                          <div className="h-full w-full rounded-full border border-amber-950/50 bg-[#120d08] p-[3px]">
-                            <div className="h-full w-full overflow-hidden rounded-full border border-amber-200/70">
+                          <div className="h-full w-full rounded-full border border-black/45 bg-[#120d08] p-[3px]">
+                            <div
+                              className="h-full w-full overflow-hidden rounded-full border"
+                              style={{ borderColor: foilInnerBorder }}
+                            >
                               <img
                                 src={photoDataUrl}
                                 alt="Uploaded family Christmas portrait"
@@ -378,7 +397,8 @@ export function GreetingCard3D({
                         </div>
                         {photoCaption.trim() && (
                           <p
-                            className={`font-display mt-2 max-w-[180px] truncate text-xs font-medium italic tracking-wide ${template.kickerTextClass}`}
+                            className="font-display mt-2 max-w-[180px] truncate text-xs font-medium italic tracking-wide"
+                            style={{ color: foilKickerHex }}
                           >
                             {photoCaption.trim()}
                           </p>
@@ -391,12 +411,14 @@ export function GreetingCard3D({
                         <div
                           className="relative h-[156px] w-[138px] rounded-t-full rounded-b-[10px] p-[3px] shadow-[0_16px_36px_rgba(0,0,0,0.56)] sm:h-[170px] sm:w-[150px]"
                           style={{
-                            background:
-                              'linear-gradient(160deg, #fce8a8 0%, #c89432 50%, #f3d27d 100%)',
+                            background: foil.portraitBezelGradient,
                           }}
                         >
                           <div className="h-full w-full rounded-t-full rounded-b-[7px] bg-[#0e1522] p-[3px]">
-                            <div className="h-full w-full overflow-hidden rounded-t-full rounded-b-[5px] border border-amber-100/55">
+                            <div
+                              className="h-full w-full overflow-hidden rounded-t-full rounded-b-[5px] border"
+                              style={{ borderColor: foilInnerBorder }}
+                            >
                               <img
                                 src={photoDataUrl}
                                 alt="Uploaded family Christmas portrait"
@@ -408,7 +430,8 @@ export function GreetingCard3D({
                         </div>
                         {photoCaption.trim() && (
                           <p
-                            className={`font-display mt-2 max-w-[180px] truncate text-xs font-medium italic tracking-wide ${template.kickerTextClass}`}
+                            className="font-display mt-2 max-w-[180px] truncate text-xs font-medium italic tracking-wide"
+                            style={{ color: foilKickerHex }}
                           >
                             {photoCaption.trim()}
                           </p>
@@ -421,12 +444,14 @@ export function GreetingCard3D({
                         <div
                           className="relative h-[142px] w-[142px] rounded-[8px] p-[3px] shadow-[0_16px_36px_rgba(0,0,0,0.56)] sm:h-[156px] sm:w-[156px]"
                           style={{
-                            background:
-                              'linear-gradient(135deg, #fff1ba 0%, #d4a13c 45%, #8a5c12 78%, #f6db8f 100%)',
+                            background: foil.portraitBezelGradient,
                           }}
                         >
                           <div className="h-full w-full rounded-[5px] bg-[#0d1320] p-[4px]">
-                            <div className="h-full w-full overflow-hidden rounded-[2px] border border-amber-200/50">
+                            <div
+                              className="h-full w-full overflow-hidden rounded-[2px] border"
+                              style={{ borderColor: foilInnerBorder }}
+                            >
                               <img
                                 src={photoDataUrl}
                                 alt="Uploaded family Christmas portrait"
@@ -438,7 +463,8 @@ export function GreetingCard3D({
                         </div>
                         {photoCaption.trim() && (
                           <p
-                            className={`font-display mt-2 max-w-[180px] truncate text-xs font-medium italic tracking-wide ${template.kickerTextClass}`}
+                            className="font-display mt-2 max-w-[180px] truncate text-xs font-medium italic tracking-wide"
+                            style={{ color: foilKickerHex }}
                           >
                             {photoCaption.trim()}
                           </p>
@@ -453,14 +479,19 @@ export function GreetingCard3D({
                 )}
               </div>
 
-              {/* Center Greeting + Live Calligraphy Recipient Name + Wish Message + Scratch-Off */}
+              {/* Center Greeting + 3D Foil-Stamped Calligraphy Recipient Name + Wish Message + Scratch-Off */}
               <div className="my-3 flex w-full flex-col items-center">
                 <h2
-                  className={`font-display font-medium tracking-[0.05em] ${
+                  className={`foil-text-3d font-display font-semibold tracking-[0.06em] ${
                     largeText
                       ? 'text-3xl sm:text-4xl'
-                      : 'text-2xl sm:text-[1.7rem]'
-                  } ${template.greetingHeadingClass}`}
+                      : 'text-2xl sm:text-[1.75rem]'
+                  }`}
+                  style={{
+                    backgroundImage: foilTextGradient,
+                    backgroundPosition: foilBgPosition,
+                    filter: `drop-shadow(${foilTextShadow.split(',')[0]})`,
+                  }}
                 >
                   {t.merryChristmas}
                 </h2>
@@ -471,7 +502,12 @@ export function GreetingCard3D({
                   aria-label={`${t.recipientLabel}: ${displayRecipient}`}
                 >
                   <p
-                    className={`font-calligraphy leading-[1.18] break-words ${recipientSizeClass} ${template.recipientTextClass}`}
+                    className={`foil-text-3d font-calligraphy leading-[1.18] break-words ${recipientSizeClass}`}
+                    style={{
+                      backgroundImage: foilTextGradient,
+                      backgroundPosition: foilBgPosition,
+                      filter: `drop-shadow(${foilTextShadow.split(',')[0]})`,
+                    }}
                   >
                     {displayRecipient}
                   </p>
@@ -479,7 +515,8 @@ export function GreetingCard3D({
 
                 <div
                   aria-hidden="true"
-                  className={`my-3 h-px w-28 bg-gradient-to-r sm:w-32 ${template.dividerClass}`}
+                  className="my-3 h-px w-28 sm:w-32"
+                  style={{ backgroundImage: foilDividerGradient }}
                 />
 
                 <p
@@ -506,14 +543,19 @@ export function GreetingCard3D({
                 <span
                   className={`font-ui font-medium tracking-[0.2em] uppercase ${
                     largeText ? 'text-[11px]' : 'text-[10px]'
-                  } ${template.senderLabelClass}`}
+                  }`}
+                  style={{ color: foilKickerHex }}
                 >
                   {t.withWarmestWishes}
                 </span>
                 <p
-                  className={`font-display mt-0.5 font-semibold italic tracking-wide ${
+                  className={`foil-text-3d font-display mt-0.5 font-semibold italic tracking-wide ${
                     largeText ? 'text-xl sm:text-2xl' : 'text-lg sm:text-xl'
-                  } ${template.senderNameClass}`}
+                  }`}
+                  style={{
+                    backgroundImage: foilTextGradient,
+                    backgroundPosition: foilBgPosition,
+                  }}
                 >
                   {displaySender}
                 </p>
