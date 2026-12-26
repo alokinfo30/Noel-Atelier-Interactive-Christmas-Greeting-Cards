@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Plus, Trash2, X } from 'lucide-react';
+import type { OccasionSpec } from '../data/occasions';
 import {
   MAX_PLACED_STICKERS,
   STICKER_CATALOG,
+  getRecommendedStickersForOccasion,
   type StickerType,
 } from '../data/stickerStamps';
 import type { TranslationBundle } from '../i18n/translations';
@@ -10,6 +13,7 @@ import { StickerArt } from './StickerArt';
 
 interface StickerStampDrawerProps {
   isOpen: boolean;
+  occasion: OccasionSpec;
   activeStamp: StickerType | null;
   placedCount: number;
   t: TranslationBundle;
@@ -21,6 +25,7 @@ interface StickerStampDrawerProps {
 
 export function StickerStampDrawer({
   isOpen,
+  occasion,
   activeStamp,
   placedCount,
   t,
@@ -29,7 +34,12 @@ export function StickerStampDrawer({
   onQuickPlace,
   onClearAll,
 }: StickerStampDrawerProps) {
+  const [showAll, setShowAll] = useState(false);
   const isAtLimit = placedCount >= MAX_PLACED_STICKERS;
+
+  const displayedStickers = showAll
+    ? STICKER_CATALOG
+    : getRecommendedStickersForOccasion(occasion.id);
 
   return (
     <AnimatePresence>
@@ -46,7 +56,7 @@ export function StickerStampDrawer({
           <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
             <div className="min-w-0">
               <p className="font-display text-lg font-semibold text-amber-50">
-                {t.stickerDrawerTitle}
+                {occasion.shortLabel} Stamps
               </p>
               <p className="text-xs text-slate-300/80">
                 {activeStamp ? t.stickerTapToPlaceHint : t.stickerSelectHint}
@@ -75,11 +85,37 @@ export function StickerStampDrawer({
             </div>
           </div>
 
-          {/* 8 Festive Holiday Stamp Buttons */}
-          <div className="mt-3 grid grid-cols-4 gap-2">
-            {STICKER_CATALOG.map((item) => {
+          {/* Filter toggle: Festival Set vs All 20 Stamps */}
+          <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-[#060f1f] p-1">
+            <button
+              type="button"
+              onClick={() => setShowAll(false)}
+              className={`min-h-[34px] rounded-lg px-2 text-xs font-semibold transition-colors ${
+                !showAll
+                  ? 'bg-amber-300/20 text-amber-100'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              For {occasion.shortLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              className={`min-h-[34px] rounded-lg px-2 text-xs font-semibold transition-colors ${
+                showAll
+                  ? 'bg-amber-300/20 text-amber-100'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              All Stamps ({STICKER_CATALOG.length})
+            </button>
+          </div>
+
+          <div className="mt-3 grid max-h-[240px] grid-cols-4 gap-2 overflow-y-auto pr-0.5">
+            {displayedStickers.map((item) => {
               const selected = activeStamp === item.type;
-              const label = t.stickerNames[item.type] ?? item.label;
+              const localized = (t.stickerNames as Record<string, string>)[item.type];
+              const label = localized ?? item.label;
 
               return (
                 <button
@@ -87,9 +123,7 @@ export function StickerStampDrawer({
                   type="button"
                   aria-pressed={selected}
                   disabled={isAtLimit && !selected}
-                  onClick={() =>
-                    onSelectStamp(selected ? null : item.type)
-                  }
+                  onClick={() => onSelectStamp(selected ? null : item.type)}
                   className={`flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-xl border p-2 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-amber-300 disabled:opacity-45 ${
                     selected
                       ? 'border-amber-300 bg-amber-300/20 text-amber-100 shadow-[0_0_18px_-4px_rgba(251,211,105,0.5)]'
@@ -105,7 +139,6 @@ export function StickerStampDrawer({
             })}
           </div>
 
-          {/* Footer status + one-tap Quick Stamp shortcut */}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs">
             <span className="font-mono tabular-nums text-slate-400">
               {placedCount}/{MAX_PLACED_STICKERS} {t.stickerCountSuffix}

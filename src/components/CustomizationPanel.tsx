@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { CardTemplate } from '../data/cardTemplates';
+import { FONT_PAIRING_LIST, type FontPairingId } from '../data/fontPairings';
 import {
   METALLIC_FOIL_LIST,
   type MetallicFoilId,
@@ -22,8 +23,13 @@ import type {
   TranslationBundle,
   WishStyleKey,
 } from '../i18n/translations';
+import {
+  generateOccasionWish,
+  type OccasionSpec,
+} from '../data/occasions';
 import { generateChristmasWish } from '../utils/wishGenerator';
 import { PhotoCropModal } from './PhotoCropModal';
+import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 
 interface CustomizationPanelProps {
   recipientName: string;
@@ -33,7 +39,10 @@ interface CustomizationPanelProps {
   photoDataUrl: string | null;
   photoFrameStyle: PhotoFrameStyle;
   photoCaption: string;
+  voiceNoteDataUrl: string | null;
   foilFinish: MetallicFoilId;
+  fontPairing: FontPairingId;
+  occasion: OccasionSpec;
   selectedTemplate: CardTemplate;
   language: LanguageCode;
   largeText: boolean;
@@ -48,7 +57,10 @@ interface CustomizationPanelProps {
   onPhotoChange: (dataUrl: string | null) => void;
   onPhotoFrameStyleChange: (style: PhotoFrameStyle) => void;
   onPhotoCaptionChange: (caption: string) => void;
+  onVoiceNoteChange: (dataUrl: string | null) => void;
+  onVoicePlaybackChange?: (playing: boolean) => void;
   onFoilFinishChange: (foil: MetallicFoilId) => void;
+  onFontPairingChange: (font: FontPairingId) => void;
   onShare: () => void;
   onReset: () => void;
 }
@@ -84,7 +96,10 @@ export function CustomizationPanel({
   photoDataUrl,
   photoFrameStyle,
   photoCaption,
+  voiceNoteDataUrl,
   foilFinish,
+  fontPairing,
+  occasion,
   selectedTemplate,
   language,
   largeText,
@@ -99,7 +114,10 @@ export function CustomizationPanel({
   onPhotoChange,
   onPhotoFrameStyleChange,
   onPhotoCaptionChange,
+  onVoiceNoteChange,
+  onVoicePlaybackChange,
   onFoilFinishChange,
+  onFontPairingChange,
   onShare,
   onReset,
 }: CustomizationPanelProps) {
@@ -117,15 +135,24 @@ export function CustomizationPanel({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
 
-  // Instant 100% client-side combinatorial wish generation with 50-hash anti-repeat history
+  // Instant 100% client-side combinatorial wish generation tailored to the selected festival
   const handleGenerateWish = () => {
-    const freshWish = generateChristmasWish({
-      language,
-      relationship,
-      tone: style,
-      recipientName: recipientName.trim(),
-      previousWish: message,
-    });
+    const freshWish =
+      occasion.id === 'christmas'
+        ? generateChristmasWish({
+            language,
+            relationship,
+            tone: style,
+            recipientName: recipientName.trim(),
+            previousWish: message,
+          })
+        : generateOccasionWish({
+            occasionId: occasion.id,
+            relationship,
+            tone: style,
+            recipientName: recipientName.trim(),
+            previousWish: message,
+          });
 
     onMessageChange(freshWish.slice(0, maxMessageChars));
 
@@ -296,6 +323,49 @@ export function CustomizationPanel({
             </div>
           </div>
 
+          {/* Custom Typography / Font Pairing Selector */}
+          <div>
+            <span className={`block ${labelTextClass}`}>
+              Typography Style
+            </span>
+            <div
+              role="group"
+              aria-label="Typography style"
+              className="mt-2 grid grid-cols-3 gap-1.5 rounded-xl border border-white/10 bg-[#060e1c]/80 p-1.5"
+            >
+              {FONT_PAIRING_LIST.map((pair) => {
+                const isActive = fontPairing === pair.id;
+                return (
+                  <button
+                    key={pair.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => onFontPairingChange(pair.id)}
+                    className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border px-2 py-2 text-xs font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap ${
+                      isActive
+                        ? 'border-amber-200/60 bg-white/10 text-amber-50 shadow-sm'
+                        : 'border-transparent text-slate-300 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`text-sm leading-none ${
+                        pair.id === 'calligraphy'
+                          ? 'font-calligraphy text-lg'
+                          : pair.id === 'royal-serif'
+                            ? 'font-display italic font-semibold'
+                            : 'font-ui font-bold tracking-tight'
+                      }`}
+                    >
+                      {pair.previewText}
+                    </span>
+                    <span className="truncate">{pair.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* 100% Offline Smart Combinatorial Wish Composer */}
           <div className="rounded-xl border border-amber-300/20 bg-[#071122]/85 p-3.5 sm:p-4">
             <div className="flex items-center gap-2 text-amber-200">
@@ -377,9 +447,20 @@ export function CustomizationPanel({
               <label htmlFor="wish-message" className={labelTextClass}>
                 {t.wishMessageLabel}
               </label>
-              <span className="font-mono text-xs tabular-nums text-slate-400">
-                {message.length}/{maxMessageChars}
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleGenerateWish}
+                  title="Insert a fresh, unique wish or poem"
+                  className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-amber-300/35 bg-amber-300/12 px-2 py-0.5 text-[11px] font-semibold text-amber-100 transition-colors hover:bg-amber-300/22 focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap"
+                >
+                  <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Fresh Wish</span>
+                </button>
+                <span className="font-mono text-xs tabular-nums text-slate-400">
+                  {message.length}/{maxMessageChars}
+                </span>
+              </div>
             </div>
 
             <div
@@ -387,8 +468,8 @@ export function CustomizationPanel({
               aria-label={t.wishMessageLabel}
               className="mt-2 grid grid-cols-2 gap-1.5 rounded-xl bg-[#060e1c]/75 p-1 sm:grid-cols-4"
             >
-              {t.presetLabels.map((label, idx) => {
-                const presetText = t.presetTexts[idx];
+              {(occasion.id === 'christmas' ? t.presetLabels : occasion.presetLabels).map((label, idx) => {
+                const presetText = (occasion.id === 'christmas' ? t.presetTexts : occasion.presetTexts)[idx];
                 const isActive = message.trim() === presetText.trim();
                 return (
                   <button
@@ -538,6 +619,14 @@ export function CustomizationPanel({
               </div>
             )}
           </div>
+
+          {/* Personal Offline Voice Note Greeting Recorder */}
+          <VoiceNoteRecorder
+            voiceNoteDataUrl={voiceNoteDataUrl}
+            largeText={largeText}
+            onChange={onVoiceNoteChange}
+            onPlaybackChange={onVoicePlaybackChange}
+          />
 
           {/* Share Card Primary CTA */}
           <div className="pt-1">

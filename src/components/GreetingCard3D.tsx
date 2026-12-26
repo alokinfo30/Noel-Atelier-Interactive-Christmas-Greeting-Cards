@@ -1,8 +1,11 @@
-import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X } from 'lucide-react';
+import { BookOpen, Pause, Play, Volume2, X } from 'lucide-react';
 import type { CardTemplate } from '../data/cardTemplates';
+import { FONT_PAIRINGS, type FontPairingId } from '../data/fontPairings';
 import { METALLIC_FOILS, type MetallicFoilId } from '../data/metallicFoils';
+import type { OccasionSpec } from '../data/occasions';
+import type { LocalizedOccasionText } from '../data/occasionTranslations';
 import type { PlacedSticker, StickerType } from '../data/stickerStamps';
 import type {
   PhotoFrameStyle,
@@ -15,6 +18,10 @@ import { StickerArt } from './StickerArt';
 interface GreetingCard3DProps {
   template: CardTemplate;
   foilFinish: MetallicFoilId;
+  fontPairing: FontPairingId;
+  occasion: OccasionSpec;
+  localizedOccasion?: LocalizedOccasionText;
+  isBookOpen: boolean;
   recipientName: string;
   senderName: string;
   message: string;
@@ -22,13 +29,20 @@ interface GreetingCard3DProps {
   photoDataUrl: string | null;
   photoFrameStyle: PhotoFrameStyle;
   photoCaption: string;
+  voiceNoteDataUrl?: string | null;
   largeText: boolean;
   t: TranslationBundle;
   stickers: PlacedSticker[];
   activeStamp: StickerType | null;
+  onToggleBook: () => void;
+  onScratchTick: (intensity: number) => void;
+  onScratchReveal: () => void;
   onPlaceSticker: (type: StickerType, x: number, y: number) => void;
   onMoveSticker: (id: string, x: number, y: number) => void;
   onRemoveSticker: (id: string) => void;
+  onStickerPickup?: () => void;
+  onStickerDrop?: () => void;
+  onVoicePlaybackChange?: (playing: boolean) => void;
 }
 
 const AMBIENT_SPARKLES = [
@@ -50,6 +64,10 @@ const BOKEH_ORBS = [
 export function GreetingCard3D({
   template,
   foilFinish,
+  fontPairing,
+  occasion,
+  localizedOccasion,
+  isBookOpen,
   recipientName,
   senderName,
   message,
@@ -57,13 +75,20 @@ export function GreetingCard3D({
   photoDataUrl,
   photoFrameStyle,
   photoCaption,
+  voiceNoteDataUrl,
   largeText,
   t,
   stickers,
   activeStamp,
+  onToggleBook,
+  onScratchTick,
+  onScratchReveal,
   onPlaceSticker,
   onMoveSticker,
   onRemoveSticker,
+  onStickerPickup,
+  onStickerDrop,
+  onVoicePlaybackChange,
 }: GreetingCard3DProps) {
   const [tilt, setTilt] = useState({
     rotateX: 0,
@@ -74,8 +99,52 @@ export function GreetingCard3D({
   });
   const [imageErrorMap, setImageErrorMap] = useState<Record<number, boolean>>({});
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
+  const [draggingStickerId, setDraggingStickerId] = useState<string | null>(null);
+  const [isVoicePlaying, setIsVoicePlaying] = useState(false);
   const cardSurfaceRef = useRef<HTMLDivElement | null>(null);
   const draggingStickerRef = useRef<string | null>(null);
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (voiceAudioRef.current) {
+        voiceAudioRef.current.pause();
+        voiceAudioRef.current = null;
+      }
+      onVoicePlaybackChange?.(false);
+    };
+  }, [voiceNoteDataUrl, onVoicePlaybackChange]);
+
+  const handleToggleVoiceNote = async (e: MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (!voiceNoteDataUrl) return;
+    if (isVoicePlaying && voiceAudioRef.current) {
+      voiceAudioRef.current.pause();
+      setIsVoicePlaying(false);
+      onVoicePlaybackChange?.(false);
+      return;
+    }
+    try {
+      if (!voiceAudioRef.current || voiceAudioRef.current.src !== voiceNoteDataUrl) {
+        const audio = new Audio(voiceNoteDataUrl);
+        audio.onended = () => {
+          setIsVoicePlaying(false);
+          onVoicePlaybackChange?.(false);
+        };
+        audio.onerror = () => {
+          setIsVoicePlaying(false);
+          onVoicePlaybackChange?.(false);
+        };
+        voiceAudioRef.current = audio;
+      }
+      await voiceAudioRef.current.play();
+      setIsVoicePlaying(true);
+      onVoicePlaybackChange?.(true);
+    } catch {
+      setIsVoicePlaying(false);
+      onVoicePlaybackChange?.(false);
+    }
+  };
 
   const foil = METALLIC_FOILS[foilFinish];
   const isLight = template.isLightSurface;
@@ -90,11 +159,32 @@ export function GreetingCard3D({
   // Dynamic metallic foil sheen position responds smoothly to 3D pointer tilt
   const foilBgPosition = `${Math.round(tilt.glareX)}% ${Math.round(tilt.glareY)}%`;
 
+  const fontSpec = FONT_PAIRINGS[fontPairing];
   const displayRecipient = recipientName.trim() || t.defaultRecipient;
   const displaySender = senderName.trim()
     ? `${t.fromPrefix}, ${senderName.trim()}`
     : t.defaultSender;
-  const displayMessage = message.trim() || t.defaultWish;
+  const defaultWishText =
+    occasion.id === 'christmas'
+      ? t.defaultWish
+      : localizedOccasion?.defaultWish || occasion.defaultWish;
+  const defaultCouponText =
+    occasion.id === 'christmas'
+      ? t.defaultCoupon
+      : localizedOccasion?.defaultCoupon || occasion.defaultCoupon;
+  const displayMessage = message.trim() || defaultWishText;
+  const activeKicker =
+    occasion.id === 'christmas'
+      ? t.seasonsGreetings
+      : localizedOccasion?.kicker || occasion.kicker;
+  const activeHeadline =
+    occasion.id === 'christmas'
+      ? t.merryChristmas
+      : localizedOccasion?.headline || occasion.headline;
+  const activeShortLabel =
+    occasion.id === 'christmas'
+      ? occasion.shortLabel
+      : localizedOccasion?.shortLabel || occasion.shortLabel;
 
   const nameLength = displayRecipient.length;
   const recipientSizeClass = largeText
@@ -159,7 +249,9 @@ export function GreetingCard3D({
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     draggingStickerRef.current = stickerId;
+    setDraggingStickerId(stickerId);
     setSelectedStickerId(stickerId);
+    onStickerPickup?.();
   };
 
   const handleStickerPointerMove = (
@@ -179,6 +271,8 @@ export function GreetingCard3D({
     if (draggingStickerRef.current !== stickerId) return;
     event.stopPropagation();
     draggingStickerRef.current = null;
+    setDraggingStickerId(null);
+    onStickerDrop?.();
   };
 
   const imageFailed = Boolean(imageErrorMap[template.id]);
@@ -346,7 +440,7 @@ export function GreetingCard3D({
                   }`}
                   style={{ color: foilKickerHex }}
                 >
-                  {t.seasonsGreetings}
+                  {activeKicker}
                 </p>
 
                 {photoDataUrl ? (
@@ -482,7 +576,7 @@ export function GreetingCard3D({
               {/* Center Greeting + 3D Foil-Stamped Calligraphy Recipient Name + Wish Message + Scratch-Off */}
               <div className="my-3 flex w-full flex-col items-center">
                 <h2
-                  className={`foil-text-3d font-display font-semibold tracking-[0.06em] ${
+                  className={`foil-text-3d ${fontSpec.headingClass} ${
                     largeText
                       ? 'text-3xl sm:text-4xl'
                       : 'text-2xl sm:text-[1.75rem]'
@@ -493,7 +587,7 @@ export function GreetingCard3D({
                     filter: `drop-shadow(${foilTextShadow.split(',')[0]})`,
                   }}
                 >
-                  {t.merryChristmas}
+                  {activeHeadline}
                 </h2>
 
                 <div
@@ -502,7 +596,7 @@ export function GreetingCard3D({
                   aria-label={`${t.recipientLabel}: ${displayRecipient}`}
                 >
                   <p
-                    className={`foil-text-3d font-calligraphy leading-[1.18] break-words ${recipientSizeClass}`}
+                    className={`foil-text-3d break-words ${fontSpec.recipientClass} ${recipientSizeClass}`}
                     style={{
                       backgroundImage: foilTextGradient,
                       backgroundPosition: foilBgPosition,
@@ -520,7 +614,7 @@ export function GreetingCard3D({
                 />
 
                 <p
-                  className={`font-display max-w-[32ch] font-medium ${
+                  className={`max-w-[32ch] ${fontSpec.messageClass} ${
                     largeText
                       ? 'text-xl leading-[1.6] sm:text-[1.4rem]'
                       : 'text-[15px] leading-[1.58] sm:text-[17px]'
@@ -529,13 +623,38 @@ export function GreetingCard3D({
                   {displayMessage}
                 </p>
 
-                {/* Interactive HTML5 Canvas Scratch-to-Reveal Surprise Blessing */}
+                {/* Interactive HTML5 Canvas Foil-Matched Scratch-to-Reveal Surprise Blessing */}
                 <ScratchRevealBox
                   couponText={couponText}
+                  foilFinish={foilFinish}
                   isLightSurface={template.isLightSurface}
                   largeText={largeText}
                   t={t}
+                  onScratchMove={onScratchTick}
+                  onReveal={onScratchReveal}
                 />
+
+                {/* Optional Personal Voice Greeting Playback Button */}
+                {voiceNoteDataUrl && (
+                  <button
+                    type="button"
+                    onClick={(e) => void handleToggleVoiceNote(e)}
+                    aria-label={isVoicePlaying ? 'Pause voice greeting' : 'Play voice greeting'}
+                    className={`mt-3 inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-amber-300 ${
+                      isLight
+                        ? 'border-[#8f6722]/45 bg-[#efe4cb]/90 text-[#4c3309] hover:bg-[#e7d8b5]'
+                        : 'border-amber-200/45 bg-[#09162d]/85 text-amber-100 hover:bg-amber-300/20'
+                    }`}
+                  >
+                    {isVoicePlaying ? (
+                      <Pause className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Play className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
+                    )}
+                    <Volume2 className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+                    <span>{isVoicePlaying ? 'Playing Voice Note' : 'Listen to Voice Note'}</span>
+                  </button>
+                )}
               </div>
 
               {/* Bottom Sender Signature */}
@@ -568,14 +687,25 @@ export function GreetingCard3D({
                 <AnimatePresence>
                   {stickers.map((sticker) => {
                     const isFocused = selectedStickerId === sticker.id;
+                    const isDragging = draggingStickerId === sticker.id;
                     return (
                       <motion.div
                         key={sticker.id}
                         data-sticker-item="true"
-                        initial={{ scale: 0.35, opacity: 0 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        exit={{ scale: 0.3, opacity: 0 }}
-                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                        initial={{ scale: 0.25, opacity: 0, y: -22, rotate: sticker.rotation - 14 }}
+                        animate={{
+                          scale: isDragging ? 1.24 : 1,
+                          opacity: 1,
+                          y: isDragging ? -6 : 0,
+                          rotate: isDragging ? sticker.rotation + 4 : sticker.rotation,
+                        }}
+                        exit={{ scale: 0.2, opacity: 0, rotate: sticker.rotation + 12 }}
+                        transition={{
+                          type: 'spring',
+                          stiffness: isDragging ? 620 : 460,
+                          damping: isDragging ? 24 : 17,
+                          mass: 0.72,
+                        }}
                         onPointerDown={(e) => handleStickerPointerDown(e, sticker.id)}
                         onPointerMove={(e) => handleStickerPointerMove(e, sticker.id)}
                         onPointerUp={(e) => handleStickerPointerUp(e, sticker.id)}
@@ -583,11 +713,17 @@ export function GreetingCard3D({
                         style={{
                           left: `${sticker.x}%`,
                           top: `${sticker.y}%`,
-                          transform: `translate(-50%, -50%) rotate(${sticker.rotation}deg)`,
+                          translate: '-50% -50%',
                         }}
                         className="group pointer-events-auto absolute cursor-grab touch-none select-none active:cursor-grabbing"
                       >
-                        <div className="relative p-1 drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] transition-transform duration-150 hover:scale-110">
+                        <div
+                          className={`relative p-1 transition-all duration-150 ${
+                            isDragging
+                              ? 'drop-shadow-[0_14px_20px_rgba(0,0,0,0.62)]'
+                              : 'drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] hover:scale-110'
+                          }`}
+                        >
                           <StickerArt
                             type={sticker.type}
                             className="h-10 w-10 sm:h-11 sm:w-11"
@@ -615,6 +751,114 @@ export function GreetingCard3D({
                 </AnimatePresence>
               </div>
             )}
+
+            {/* 3D Book-Fold Cotton-Rag Interior Overlay (slides & unfolds from the left spine) */}
+            <AnimatePresence>
+              {isBookOpen && (
+                <motion.div
+                  initial={{ rotateY: -92, opacity: 0.25 }}
+                  animate={{ rotateY: 0, opacity: 1 }}
+                  exit={{ rotateY: -92, opacity: 0 }}
+                  transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1] }}
+                  style={{
+                    transformOrigin: 'left center',
+                    background:
+                      'linear-gradient(90deg, #e7dec9 0%, #f7f1e2 6%, #fbf7ec 48%, #ede4cf 50%, #fbf7ec 52%, #f7f1e2 94%, #e7dec9 100%)',
+                  }}
+                  className="absolute inset-0 z-30 flex flex-col justify-between overflow-y-auto rounded-[19.5px] p-6 text-[#2a2218] shadow-[inset_0_0_40px_rgba(92,70,32,0.18)] sm:p-9"
+                >
+                  {/* Vertical book spine shadow crease */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-4 left-1/2 hidden w-px -translate-x-1/2 bg-gradient-to-b from-transparent via-[#a8946e]/40 to-transparent sm:block"
+                  />
+
+                  <div className="flex items-center justify-between border-b border-[#b9a37c]/35 pb-3">
+                    <span className="font-ui text-[10px] font-semibold tracking-[0.22em] text-[#7c5a22] uppercase">
+                      Inside Keepsake · {activeShortLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleBook();
+                      }}
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#a88d5c]/45 bg-[#efe7d4] px-2.5 text-[11px] font-semibold text-[#5a3f15] transition-colors hover:bg-[#e5d9be] focus-visible:outline-2 focus-visible:outline-amber-500"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Close Cover</span>
+                    </button>
+                  </div>
+
+                  <div className="my-auto grid grid-cols-1 items-center gap-6 py-5 text-center sm:grid-cols-2 sm:gap-7">
+                    {/* Left Inside Page: Framed Keepsake Emblem */}
+                    <div className="flex flex-col items-center justify-center">
+                      {photoDataUrl ? (
+                        <div className="w-[150px] rounded-[4px] border border-[#c8b693] bg-white p-2 pb-5 shadow-md">
+                          <img
+                            src={photoDataUrl}
+                            alt="Inside keepsake portrait"
+                            referrerPolicy="no-referrer"
+                            className="aspect-square w-full rounded-[2px] object-cover"
+                          />
+                          <p className="font-calligraphy mt-2 truncate text-lg text-[#2c2218]">
+                            {photoCaption.trim() || displayRecipient}
+                          </p>
+                        </div>
+                      ) : (
+                        <div
+                          className="flex h-28 w-28 items-center justify-center rounded-full border-2 shadow-inner"
+                          style={{
+                            borderColor: foil.accentHexLight,
+                            background: foil.swatchGradient,
+                          }}
+                        >
+                          <span className="font-calligraphy text-4xl text-[#2a1f0b]">
+                            {(recipientName.trim()[0] || activeShortLabel[0]).toUpperCase()}
+                          </span>
+                        </div>
+                      )}
+                      <p className="font-display mt-3 text-xs font-semibold tracking-[0.18em] text-[#7b5512] uppercase">
+                        {activeKicker}
+                      </p>
+                      <p className="mt-1 max-w-[20ch] text-[11px] italic text-[#6d5c44]">
+                        Sealed in {foil.defaultName} foil &amp; crafted to keep.
+                      </p>
+                    </div>
+
+                    {/* Right Inside Page: Personal Letter + Signature */}
+                    <div className="flex flex-col items-center justify-center text-center">
+                      <p className="font-calligraphy text-3xl leading-tight text-[#6e4a0c] sm:text-4xl">
+                        Dear {displayRecipient},
+                      </p>
+                      <div className="my-2.5 h-px w-16 bg-[#b99b63]/55" />
+                      <p
+                        className={`max-w-[26ch] text-[#2c251c] ${fontSpec.messageClass} ${
+                          largeText ? 'text-lg leading-relaxed' : 'text-[15px] leading-relaxed'
+                        }`}
+                      >
+                        {displayMessage}
+                      </p>
+                      <div className="mt-4 w-full max-w-[220px] rounded-xl border border-dashed border-[#a6833e]/55 bg-[#f2ead6]/80 px-3 py-2">
+                        <p className="text-[10px] font-semibold tracking-wider text-[#7c5a22] uppercase">
+                          Enclosed Blessing
+                        </p>
+                        <p className="font-display mt-0.5 text-sm font-semibold italic text-[#3a280a]">
+                          {couponText.trim() || defaultCouponText}
+                        </p>
+                      </div>
+                      <p className="font-display mt-4 text-base font-semibold italic text-[#6e4a0c]">
+                        {displaySender}
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="border-t border-[#b9a37c]/30 pt-2.5 text-center text-[10px] tracking-[0.2em] text-[#8a7554] uppercase">
+                    {activeHeadline} · Atelier Greetings Edition
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

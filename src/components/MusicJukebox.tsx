@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Music, Pause, Play, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { CHRISTMAS_SONGS } from '../utils/christmasJukebox';
 import type { TranslationBundle } from '../i18n/translations';
 
 interface MusicJukeboxProps {
@@ -26,7 +27,14 @@ export function MusicJukebox({
   const [menuOpen, setMenuOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
-  const currentSongTitle = t.songs[songId - 1] ?? t.songs[0];
+  const getSongTitle = (id: number): string => {
+    if (id >= 1 && id <= 4) {
+      return t.songs[id - 1] ?? CHRISTMAS_SONGS[id - 1].defaultTitle;
+    }
+    return CHRISTMAS_SONGS.find((s) => s.id === id)?.defaultTitle ?? CHRISTMAS_SONGS[0].defaultTitle;
+  };
+
+  const currentSongTitle = getSongTitle(songId);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -47,7 +55,6 @@ export function MusicJukebox({
             : 'border-white/15 bg-[#091426]/85 text-slate-200'
         }`}
       >
-        {/* Play / Pause Button */}
         <button
           type="button"
           onClick={onTogglePlay}
@@ -66,12 +73,11 @@ export function MusicJukebox({
           )}
         </button>
 
-        {/* Current Track Selector Trigger */}
         <button
           type="button"
           onClick={() => setMenuOpen((prev) => !prev)}
           aria-expanded={menuOpen}
-          className="flex min-h-[36px] max-w-[108px] items-center gap-1.5 rounded-full px-2 text-xs font-medium hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-amber-300 sm:max-w-[155px]"
+          className="flex min-h-[36px] max-w-[112px] items-center gap-1.5 rounded-full px-2 text-xs font-medium hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-amber-300 sm:max-w-[162px]"
           title={currentSongTitle}
         >
           <Music
@@ -81,7 +87,6 @@ export function MusicJukebox({
           <span className="truncate whitespace-nowrap">{currentSongTitle}</span>
         </button>
 
-        {/* Next Track Button */}
         <button
           type="button"
           onClick={onNextSong}
@@ -93,26 +98,25 @@ export function MusicJukebox({
         </button>
       </div>
 
-      {/* Song List & Volume Popover */}
       {menuOpen && (
         <div
           role="dialog"
-          aria-label="Christmas Jukebox controls"
-          className="absolute end-0 z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-amber-200/20 bg-[#081325]/95 p-3 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-lg"
+          aria-label="Festival Music Box controls"
+          className="absolute end-0 z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-amber-200/20 bg-[#081325]/95 p-3 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-lg"
         >
-          <div className="space-y-1">
-            {t.songs.map((title, idx) => {
-              const id = idx + 1;
-              const active = id === songId;
+          <div className="max-h-[260px] space-y-1 overflow-y-auto pr-0.5">
+            {CHRISTMAS_SONGS.map((song) => {
+              const title = getSongTitle(song.id);
+              const active = song.id === songId;
               return (
                 <button
-                  key={id}
+                  key={song.id}
                   type="button"
                   onClick={() => {
-                    onSelectSong(id);
+                    onSelectSong(song.id);
                     setMenuOpen(false);
                   }}
-                  className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-start text-xs font-medium transition-colors ${
+                  className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-start text-xs font-medium transition-colors ${
                     active
                       ? 'bg-amber-300/20 text-amber-100'
                       : 'text-slate-300 hover:bg-white/8 hover:text-white'
@@ -120,7 +124,7 @@ export function MusicJukebox({
                 >
                   <span className="truncate">{title}</span>
                   <span className="font-mono text-[10px] tabular-nums text-amber-200/70">
-                    0{id}
+                    {String(song.id).padStart(2, '0')}
                   </span>
                 </button>
               );

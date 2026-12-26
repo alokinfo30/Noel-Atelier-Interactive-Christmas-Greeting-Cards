@@ -1,27 +1,91 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Gift, RotateCcw } from 'lucide-react';
+import { METALLIC_FOILS, type MetallicFoilId } from '../data/metallicFoils';
 import type { TranslationBundle } from '../i18n/translations';
 
 interface ScratchRevealBoxProps {
   couponText: string;
+  foilFinish: MetallicFoilId;
   isLightSurface: boolean;
   largeText: boolean;
   t: TranslationBundle;
+  onScratchMove?: (intensity: number) => void;
+  onReveal?: () => void;
 }
+
+const SCRATCH_FOIL_STOPS: Record<
+  MetallicFoilId,
+  {
+    stops: [string, string, string, string, string];
+    sheen: string;
+    grainDark: string;
+    ink: string;
+    borderDark: string;
+    borderLight: string;
+    bgRevealedDark: string;
+    bgRevealedLight: string;
+    accentTextDark: string;
+    accentTextLight: string;
+  }
+> = {
+  gold: {
+    stops: ['#b5842a', '#f5db8c', '#d5a241', '#fae7ad', '#9c6e1d'],
+    sheen: 'rgba(255, 252, 232, 0.24)',
+    grainDark: 'rgba(92, 58, 8, 0.16)',
+    ink: '#3a2404',
+    borderDark: 'rgba(247, 217, 136, 0.48)',
+    borderLight: 'rgba(164, 116, 26, 0.45)',
+    bgRevealedDark: 'rgba(12, 24, 46, 0.85)',
+    bgRevealedLight: 'rgba(255, 250, 235, 0.94)',
+    accentTextDark: '#fde68a',
+    accentTextLight: '#7b5512',
+  },
+  'rose-gold': {
+    stops: ['#a25b52', '#f8cdc4', '#c97d72', '#ffe9e3', '#8a4841'],
+    sheen: 'rgba(255, 241, 238, 0.26)',
+    grainDark: 'rgba(84, 34, 30, 0.18)',
+    ink: '#3d1915',
+    borderDark: 'rgba(244, 194, 184, 0.5)',
+    borderLight: 'rgba(154, 83, 74, 0.46)',
+    bgRevealedDark: 'rgba(32, 14, 20, 0.86)',
+    bgRevealedLight: 'rgba(255, 245, 243, 0.94)',
+    accentTextDark: '#fbc9be',
+    accentTextLight: '#7f3c35',
+  },
+  platinum: {
+    stops: ['#66768a', '#e6eef7', '#9eb0c4', '#ffffff', '#536275'],
+    sheen: 'rgba(255, 255, 255, 0.3)',
+    grainDark: 'rgba(30, 41, 59, 0.16)',
+    ink: '#1e293b',
+    borderDark: 'rgba(220, 234, 248, 0.5)',
+    borderLight: 'rgba(84, 98, 117, 0.46)',
+    bgRevealedDark: 'rgba(14, 23, 38, 0.86)',
+    bgRevealedLight: 'rgba(246, 250, 255, 0.95)',
+    accentTextDark: '#e2edf8',
+    accentTextLight: '#334155',
+  },
+};
 
 export function ScratchRevealBox({
   couponText,
+  foilFinish,
   isLightSurface,
   largeText,
   t,
+  onScratchMove,
+  onReveal,
 }: ScratchRevealBoxProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const isDrawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const scratchCheckCounterRef = useRef(0);
+  const revealedNotifiedRef = useRef(false);
 
   const [isRevealed, setIsRevealed] = useState(false);
+
+  const palette = SCRATCH_FOIL_STOPS[foilFinish];
+  const foilSpec = METALLIC_FOILS[foilFinish];
 
   const drawFoilLayer = useCallback(() => {
     const canvas = canvasRef.current;
@@ -44,18 +108,18 @@ export function ScratchRevealBox({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
 
-    // Metallic brushed gold foil gradient
+    // Metallic brushed foil gradient matching selected 24K Gold / Rose Gold / Platinum Silver
     const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, '#b5842a');
-    grad.addColorStop(0.28, '#f5db8c');
-    grad.addColorStop(0.52, '#d5a241');
-    grad.addColorStop(0.76, '#fae7ad');
-    grad.addColorStop(1, '#9c6e1d');
+    grad.addColorStop(0, palette.stops[0]);
+    grad.addColorStop(0.28, palette.stops[1]);
+    grad.addColorStop(0.52, palette.stops[2]);
+    grad.addColorStop(0.76, palette.stops[3]);
+    grad.addColorStop(1, palette.stops[4]);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
     // Subtle diagonal brushed foil sheen lines
-    ctx.strokeStyle = 'rgba(255, 252, 232, 0.22)';
+    ctx.strokeStyle = palette.sheen;
     ctx.lineWidth = 1;
     for (let x = -height; x < width + height; x += 10) {
       ctx.beginPath();
@@ -64,21 +128,21 @@ export function ScratchRevealBox({
       ctx.stroke();
     }
 
-    // Subtle gold grain speckles
-    for (let i = 0; i < 65; i += 1) {
+    // Subtle metallic grain speckles
+    for (let i = 0; i < 68; i += 1) {
       const gx = (i * 47.3) % width;
       const gy = (i * 29.7) % height;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(92,58,8,0.16)';
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : palette.grainDark;
       ctx.fillRect(gx, gy, 1.8, 1.8);
     }
 
     // Crisp prompt text stamped onto the foil
-    ctx.fillStyle = '#3a2404';
+    ctx.fillStyle = palette.ink;
     ctx.font = '600 12px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(`✦  ${t.scratchPrompt}  ✦`, width / 2, height / 2);
-  }, [t.scratchPrompt]);
+  }, [palette, t.scratchPrompt]);
 
   useEffect(() => {
     if (!isRevealed) {
@@ -99,32 +163,36 @@ export function ScratchRevealBox({
   const checkRevealProgress = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     const { width, height } = canvas;
     if (width === 0 || height === 0) return;
 
-    const pixels = ctx.getImageData(0, 0, width, height).data;
-    let transparentCount = 0;
-    const stride = 16; // sample every 4th pixel (4 channels * 4)
-    let totalSampled = 0;
-
-    for (let i = 3; i < pixels.length; i += stride) {
-      totalSampled += 1;
-      if (pixels[i] < 40) {
-        transparentCount += 1;
+    try {
+      const imgData = ctx.getImageData(0, 0, width, height).data;
+      let transparent = 0;
+      let sampled = 0;
+      const stride = 24;
+      for (let i = 3; i < imgData.length; i += stride * 4) {
+        sampled += 1;
+        if (imgData[i] < 128) transparent += 1;
       }
-    }
-
-    if (totalSampled > 0 && transparentCount / totalSampled >= 0.42) {
-      setIsRevealed(true);
+      if (sampled > 0 && transparent / sampled >= 0.42) {
+        setIsRevealed(true);
+        if (!revealedNotifiedRef.current) {
+          revealedNotifiedRef.current = true;
+          onReveal?.();
+        }
+      }
+    } catch {
+      // Ignore rare canvas readback errors
     }
   };
 
   const scratchAt = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || isRevealed) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -135,123 +203,127 @@ export function ScratchRevealBox({
     ctx.globalCompositeOperation = 'destination-out';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 28;
+    ctx.lineWidth = 30;
 
     if (lastPointRef.current) {
+      const dx = x - lastPointRef.current.x;
+      const dy = y - lastPointRef.current.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1.5) {
+        onScratchMove?.(Math.min(1, dist / 24));
+      }
       ctx.beginPath();
       ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
       ctx.lineTo(x, y);
       ctx.stroke();
     } else {
       ctx.beginPath();
-      ctx.arc(x, y, 14, 0, Math.PI * 2);
+      ctx.arc(x, y, 16, 0, Math.PI * 2);
       ctx.fill();
+      onScratchMove?.(0.45);
     }
 
     lastPointRef.current = { x, y };
     scratchCheckCounterRef.current += 1;
-    if (scratchCheckCounterRef.current % 7 === 0) {
+    if (scratchCheckCounterRef.current % 6 === 0) {
       checkRevealProgress();
     }
   };
 
   const handlePointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
     isDrawingRef.current = true;
     lastPointRef.current = null;
+    e.currentTarget.setPointerCapture(e.pointerId);
     scratchAt(e.clientX, e.clientY);
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
-    e.stopPropagation();
     if (!isDrawingRef.current) return;
+    e.stopPropagation();
     scratchAt(e.clientX, e.clientY);
   };
 
-  const handlePointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerEnd = (e: PointerEvent<HTMLCanvasElement>) => {
     e.stopPropagation();
-    if (!isDrawingRef.current) return;
     isDrawingRef.current = false;
     lastPointRef.current = null;
     checkRevealProgress();
   };
 
-  const handleReseal = () => {
+  const handleReset = () => {
+    revealedNotifiedRef.current = false;
     setIsRevealed(false);
+    window.setTimeout(drawFoilLayer, 30);
   };
 
   const displayCoupon = couponText.trim() || t.defaultCoupon;
 
   return (
-    <div
-      onPointerMove={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
-      className="mt-4 w-full max-w-[300px]"
-    >
-      <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
+    <div className="mt-4 w-full max-w-[320px] sm:max-w-[340px]">
+      <div className="mb-1.5 flex items-center justify-between px-0.5">
         <span
-          className={`inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.16em] uppercase ${
-            isLightSurface ? 'text-[#28543d]' : 'text-amber-200/85'
+          className={`inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase ${
+            isLightSurface ? 'opacity-90' : 'opacity-95'
           }`}
+          style={{
+            color: isLightSurface ? palette.accentTextLight : palette.accentTextDark,
+          }}
         >
-          <Gift className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <Gift className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{isRevealed ? t.scratchRevealedBadge : t.scratchTitle}</span>
         </span>
 
-        {isRevealed ? (
+        {isRevealed && (
           <button
             type="button"
-            onClick={handleReseal}
-            className={`inline-flex items-center gap-1 text-[11px] font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-amber-300 ${
-              isLightSurface ? 'text-[#28543d]/80' : 'text-amber-200/75'
-            }`}
+            onClick={handleReset}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-100 opacity-80 focus-visible:outline-2 focus-visible:outline-amber-300"
+            style={{
+              color: isLightSurface ? palette.accentTextLight : palette.accentTextDark,
+            }}
           >
-            <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
             <span>{t.scratchRefoil}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setIsRevealed(true)}
-            className={`text-[11px] font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-amber-300 ${
-              isLightSurface ? 'text-[#28543d]/80' : 'text-amber-200/80'
-            }`}
-          >
-            {t.scratchRevealBtn}
           </button>
         )}
       </div>
 
       <div
         ref={containerRef}
-        className={`relative min-h-[68px] w-full overflow-hidden rounded-xl border px-3.5 py-2.5 transition-colors duration-300 ${
-          isLightSurface
-            ? 'border-[#1f4d36]/30 bg-[#fbf8f0]/95 text-[#173d2b]'
-            : 'border-amber-200/35 bg-[#071122]/85 text-amber-100'
-        }`}
+        className="relative min-h-[68px] w-full overflow-hidden rounded-xl border shadow-inner"
+        style={{
+          borderColor: isLightSurface ? palette.borderLight : palette.borderDark,
+          backgroundColor: isLightSurface
+            ? palette.bgRevealedLight
+            : palette.bgRevealedDark,
+          boxShadow: isRevealed ? foilSpec.outerGlowShadow.split(',')[1] : undefined,
+        }}
       >
-        {/* Underlying hidden blessing / gift coupon */}
-        <div className="flex min-h-[46px] items-center justify-center text-center">
+        {/* Hidden blessing underneath the metallic foil */}
+        <div className="flex min-h-[68px] items-center justify-center px-4 py-3 text-center">
           <p
             className={`font-display font-semibold leading-snug ${
-              largeText ? 'text-base sm:text-lg' : 'text-sm sm:text-[15px]'
+              largeText ? 'text-lg' : 'text-[15px]'
             }`}
+            style={{
+              color: isLightSurface ? palette.accentTextLight : palette.accentTextDark,
+            }}
           >
             {displayCoupon}
           </p>
         </div>
 
-        {/* Interactive HTML5 Canvas Gold Foil Scratch Overlay */}
+        {/* Foil-matched HTML5 Canvas scratch layer */}
         {!isRevealed && (
           <canvas
             ref={canvasRef}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            aria-label={t.scratchPrompt}
-            className="absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing"
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}
+            aria-label={`${t.scratchTitle}: ${t.scratchPrompt}`}
+            className="absolute inset-0 h-full w-full cursor-pointer touch-none select-none"
           />
         )}
       </div>

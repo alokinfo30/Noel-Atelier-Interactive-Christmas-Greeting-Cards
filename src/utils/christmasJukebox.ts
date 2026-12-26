@@ -304,7 +304,270 @@ export const CHRISTMAS_SONGS: ChristmasSong[] = [
       { freq: 0, beats: 1.5 },
     ],
   },
+  // 5. New Year — Auld Lang Syne
+  {
+    id: 5,
+    defaultTitle: 'Auld Lang Syne',
+    beatMs: 410,
+    waveType: 'sine',
+    overtoneMultiplier: 2,
+    overtoneGain: 0.22,
+    notes: [
+      { freq: C4, beats: 1 },
+      { freq: F4, beats: 1.5, harmony: C4 },
+      { freq: F4, beats: 0.5 },
+      { freq: F4, beats: 1 },
+      { freq: A4, beats: 1, harmony: C4 },
+      { freq: G4, beats: 1.5, harmony: Bb4 },
+      { freq: F4, beats: 0.5 },
+      { freq: G4, beats: 1 },
+      { freq: A4, beats: 1 },
+      { freq: F4, beats: 1.5, harmony: C4 },
+      { freq: F4, beats: 0.5 },
+      { freq: A4, beats: 1 },
+      { freq: C5, beats: 1, harmony: F4 },
+      { freq: D5, beats: 3, harmony: Bb4 },
+      { freq: D5, beats: 1 },
+      { freq: C5, beats: 1.5, harmony: A4 },
+      { freq: A4, beats: 0.5 },
+      { freq: A4, beats: 1 },
+      { freq: F4, beats: 1 },
+      { freq: G4, beats: 1.5, harmony: Bb4 },
+      { freq: F4, beats: 0.5 },
+      { freq: G4, beats: 1 },
+      { freq: A4, beats: 1 },
+      { freq: F4, beats: 1.5, harmony: C4 },
+      { freq: D4, beats: 0.5 },
+      { freq: D4, beats: 1 },
+      { freq: C4, beats: 1 },
+      { freq: F4, beats: 3, harmony: C4 },
+      { freq: 0, beats: 1.5 },
+    ],
+  },
+  // 6. Diwali — Golden Diya (Raga Yaman inspired luminous melody)
+  {
+    id: 6,
+    defaultTitle: 'Golden Diya (Raga Yaman)',
+    beatMs: 360,
+    waveType: 'triangle',
+    overtoneMultiplier: 3,
+    overtoneGain: 0.14,
+    notes: [
+      { freq: G4, beats: 1, harmony: C4 },
+      { freq: A4, beats: 1 },
+      { freq: B4, beats: 1, harmony: D4 },
+      { freq: C5, beats: 1.5, harmony: G4 },
+      { freq: B4, beats: 0.5 },
+      { freq: A4, beats: 1 },
+      { freq: G4, beats: 2, harmony: C4 },
+      { freq: Fs4, beats: 1 },
+      { freq: G4, beats: 1, harmony: D4 },
+      { freq: A4, beats: 1.5 },
+      { freq: B4, beats: 0.5 },
+      { freq: D5, beats: 2, harmony: G4 },
+      { freq: E5, beats: 1, harmony: C5 },
+      { freq: D5, beats: 1 },
+      { freq: C5, beats: 1.5, harmony: G4 },
+      { freq: B4, beats: 0.5 },
+      { freq: A4, beats: 1 },
+      { freq: G4, beats: 1 },
+      { freq: Fs4, beats: 1 },
+      { freq: G4, beats: 3, harmony: D4 },
+      { freq: 0, beats: 1.2 },
+    ],
+  },
+  // 7. Eid — Moonlit Crescent (serene starry modal chime)
+  {
+    id: 7,
+    defaultTitle: 'Moonlit Crescent Chime',
+    beatMs: 430,
+    waveType: 'sine',
+    overtoneMultiplier: 2,
+    overtoneGain: 0.18,
+    notes: [
+      { freq: D4, beats: 1.5, harmony: A3 },
+      { freq: Fs4, beats: 1 },
+      { freq: G4, beats: 1.5, harmony: D4 },
+      { freq: A4, beats: 2, harmony: D4 },
+      { freq: Bb4, beats: 1 },
+      { freq: A4, beats: 1 },
+      { freq: G4, beats: 1.5, harmony: D4 },
+      { freq: Fs4, beats: 0.5 },
+      { freq: E4, beats: 2, harmony: A3 },
+      { freq: A4, beats: 1.5, harmony: D4 },
+      { freq: Bb4, beats: 0.5 },
+      { freq: D5, beats: 2, harmony: A4 },
+      { freq: C5, beats: 1 },
+      { freq: Bb4, beats: 1 },
+      { freq: A4, beats: 1.5, harmony: D4 },
+      { freq: G4, beats: 0.5 },
+      { freq: Fs4, beats: 1.5 },
+      { freq: D4, beats: 3, harmony: A3 },
+      { freq: 0, beats: 1.5 },
+    ],
+  },
+  // 8. Holi — Spring Gulal Dance (bright pentatonic Raga Bhupali)
+  {
+    id: 8,
+    defaultTitle: 'Spring Gulal Melody',
+    beatMs: 265,
+    waveType: 'triangle',
+    overtoneMultiplier: 2,
+    overtoneGain: 0.2,
+    notes: [
+      { freq: C5, beats: 0.75, harmony: C4 },
+      { freq: D5, beats: 0.75 },
+      { freq: E5, beats: 1.5, harmony: G4 },
+      { freq: G5, beats: 1 },
+      { freq: E5, beats: 1 },
+      { freq: D5, beats: 1 },
+      { freq: C5, beats: 2, harmony: G4 },
+      { freq: A4, beats: 0.75, harmony: C4 },
+      { freq: C5, beats: 0.75 },
+      { freq: D5, beats: 1.5, harmony: G4 },
+      { freq: E5, beats: 1 },
+      { freq: G5, beats: 1 },
+      { freq: A5, beats: 1.5, harmony: C5 },
+      { freq: G5, beats: 1 },
+      { freq: E5, beats: 1 },
+      { freq: D5, beats: 1 },
+      { freq: C5, beats: 2.5, harmony: C4 },
+      { freq: 0, beats: 1 },
+    ],
+  },
+  // 9. Birthday — Happy Birthday to You
+  {
+    id: 9,
+    defaultTitle: 'Happy Birthday Chime',
+    beatMs: 320,
+    waveType: 'sine',
+    overtoneMultiplier: 2,
+    overtoneGain: 0.26,
+    notes: [
+      { freq: C4, beats: 0.75 },
+      { freq: C4, beats: 0.25 },
+      { freq: D4, beats: 1, harmony: G3 },
+      { freq: C4, beats: 1, harmony: E4 },
+      { freq: F4, beats: 1, harmony: C4 },
+      { freq: E4, beats: 2, harmony: C4 },
+      { freq: C4, beats: 0.75 },
+      { freq: C4, beats: 0.25 },
+      { freq: D4, beats: 1, harmony: G3 },
+      { freq: C4, beats: 1, harmony: E4 },
+      { freq: G4, beats: 1, harmony: D4 },
+      { freq: F4, beats: 2, harmony: C4 },
+      { freq: C4, beats: 0.75 },
+      { freq: C4, beats: 0.25 },
+      { freq: C5, beats: 1, harmony: E4 },
+      { freq: A4, beats: 1, harmony: F4 },
+      { freq: F4, beats: 1, harmony: C4 },
+      { freq: E4, beats: 1, harmony: C4 },
+      { freq: D4, beats: 2, harmony: G3 },
+      { freq: Bb4, beats: 0.75 },
+      { freq: Bb4, beats: 0.25 },
+      { freq: A4, beats: 1, harmony: F4 },
+      { freq: F4, beats: 1, harmony: C4 },
+      { freq: G4, beats: 1, harmony: D4 },
+      { freq: F4, beats: 3, harmony: C4 },
+      { freq: 0, beats: 1.5 },
+    ],
+  },
+  // 10. Romance — Velvet Rose Waltz (Valentine / Anniversary / Wedding)
+  {
+    id: 10,
+    defaultTitle: 'Velvet Rose Waltz',
+    beatMs: 420,
+    waveType: 'sine',
+    overtoneMultiplier: 2,
+    overtoneGain: 0.16,
+    notes: [
+      { freq: G5, beats: 2, harmony: C4 },
+      { freq: E5, beats: 1 },
+      { freq: F5, beats: 2, harmony: G4 },
+      { freq: D5, beats: 1 },
+      { freq: E5, beats: 2, harmony: C4 },
+      { freq: C5, beats: 1 },
+      { freq: D5, beats: 2, harmony: G4 },
+      { freq: B4, beats: 1 },
+      { freq: C5, beats: 2, harmony: A3 },
+      { freq: A4, beats: 1 },
+      { freq: B4, beats: 2, harmony: G3 },
+      { freq: G4, beats: 1 },
+      { freq: A4, beats: 2, harmony: F4 },
+      { freq: C5, beats: 1 },
+      { freq: D5, beats: 3, harmony: G4 },
+      { freq: 0, beats: 1.5 },
+    ],
+  },
+  // 11. Celebration Hymn — Ode to Joy (Easter / Mother's / Father's / Thanksgiving)
+  {
+    id: 11,
+    defaultTitle: 'Joyful Celebration Hymn',
+    beatMs: 360,
+    waveType: 'sine',
+    overtoneMultiplier: 2,
+    overtoneGain: 0.22,
+    notes: [
+      { freq: E5, beats: 1, harmony: C4 },
+      { freq: E5, beats: 1 },
+      { freq: F5, beats: 1, harmony: G4 },
+      { freq: G5, beats: 1, harmony: C4 },
+      { freq: G5, beats: 1, harmony: G4 },
+      { freq: F5, beats: 1 },
+      { freq: E5, beats: 1, harmony: C4 },
+      { freq: D5, beats: 1 },
+      { freq: C5, beats: 1, harmony: G4 },
+      { freq: C5, beats: 1 },
+      { freq: D5, beats: 1 },
+      { freq: E5, beats: 1, harmony: C4 },
+      { freq: E5, beats: 1.5, harmony: G4 },
+      { freq: D5, beats: 0.5 },
+      { freq: D5, beats: 2, harmony: G3 },
+      { freq: E5, beats: 1, harmony: C4 },
+      { freq: E5, beats: 1 },
+      { freq: F5, beats: 1, harmony: G4 },
+      { freq: G5, beats: 1, harmony: C4 },
+      { freq: G5, beats: 1, harmony: G4 },
+      { freq: F5, beats: 1 },
+      { freq: E5, beats: 1, harmony: C4 },
+      { freq: D5, beats: 1 },
+      { freq: C5, beats: 1, harmony: G4 },
+      { freq: C5, beats: 1 },
+      { freq: D5, beats: 1 },
+      { freq: E5, beats: 1, harmony: C4 },
+      { freq: D5, beats: 1.5, harmony: G4 },
+      { freq: C5, beats: 0.5 },
+      { freq: C5, beats: 2.5, harmony: C4 },
+      { freq: 0, beats: 1.5 },
+    ],
+  },
 ];
+
+export function getDefaultSongIdForOccasion(occasionId: string): number {
+  switch (occasionId) {
+    case 'new-year':
+      return 5;
+    case 'diwali':
+      return 6;
+    case 'eid':
+      return 7;
+    case 'holi':
+      return 8;
+    case 'birthday':
+      return 9;
+    case 'valentine':
+    case 'anniversary':
+    case 'wedding':
+      return 10;
+    case 'easter':
+    case 'mothers-day':
+    case 'fathers-day':
+    case 'thanksgiving':
+      return 11;
+    default:
+      return 1;
+  }
+}
 
 export function getSongById(id: number): ChristmasSong {
   return CHRISTMAS_SONGS.find((s) => s.id === id) ?? CHRISTMAS_SONGS[0];
@@ -778,6 +1041,209 @@ export class ChristmasJukebox {
       osc.start(startTime);
       osc.stop(startTime + 0.5);
     });
+  }
+
+  private lastScratchMs = 0;
+
+  // Delicate throttled metallic foil scraping sound synced to scratch speed
+  playScratchTick(intensity = 0.5) {
+    const nowMs = performance.now();
+    if (nowMs - this.lastScratchMs < 46) return;
+    this.lastScratchMs = nowMs;
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+
+    const clamped = Math.max(0.15, Math.min(1, intensity));
+    const duration = 0.055;
+    const buf = this.createNoiseBuffer(ctx, duration, (i, total, white) => {
+      const t = i / total;
+      const env = Math.sin(t * Math.PI);
+      const grain = Math.random() > 0.7 ? 1.35 : 0.65;
+      return white * env * grain;
+    });
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2800 + clamped * 2200, ctx.currentTime);
+    bp.Q.setValueAtTime(2.6, ctx.currentTime);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.065 + clamped * 0.075, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+
+    src.connect(bp);
+    bp.connect(gain);
+    gain.connect(this.sfxGain);
+    src.start(ctx.currentTime);
+  }
+
+  // Sparkling reveal chord when scratch-off blessing is unveiled
+  async playScratchRevealChime() {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+
+    const chord = [G5, B4 * 2, D5 * 2, G5 * 2];
+    chord.forEach((freq, idx) => {
+      const t = ctx.currentTime + idx * 0.055;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+      osc.connect(g);
+      g.connect(this.sfxGain!);
+      osc.start(t);
+      osc.stop(t + 0.8);
+    });
+  }
+
+  // Soft heavyweight cardstock fold sound when opening or closing the 3D book card
+  async playBookFoldRustle(opening = true) {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+
+    const base = ctx.currentTime + 0.01;
+    this.schedulePaperRustleSlide(ctx, base, this.sfxGain);
+
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(opening ? E5 : C5, base + 0.16);
+    g.gain.setValueAtTime(0.0001, base + 0.16);
+    g.gain.linearRampToValueAtTime(0.055, base + 0.18);
+    g.gain.exponentialRampToValueAtTime(0.0001, base + 0.6);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(base + 0.16);
+    osc.stop(base + 0.65);
+  }
+
+  // Soft adhesive peel tick when grabbing a sticker stamp
+  async playStickerPickup() {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(620, now + 0.055);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.085, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  // Tactile rubber-stamp thump + delicate harmonic pop when dropping a sticker on the card
+  async playStickerDrop(countHint = 1) {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+
+    const now = ctx.currentTime;
+    // Slight musical pitch variation so rapid stamping feels joyful
+    const semitone = [0, 2, 4, 7, 9, 12][Math.abs(countHint) % 6];
+    const pitchScale = Math.pow(2, semitone / 12);
+
+    // 1. Warm cushioned stamp thump
+    const thump = ctx.createOscillator();
+    const thumpG = ctx.createGain();
+    thump.type = 'triangle';
+    thump.frequency.setValueAtTime(195, now);
+    thump.frequency.exponentialRampToValueAtTime(72, now + 0.075);
+    thumpG.gain.setValueAtTime(0.22, now);
+    thumpG.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    thump.connect(thumpG);
+    thumpG.connect(this.sfxGain);
+    thump.start(now);
+    thump.stop(now + 0.095);
+
+    // 2. Crisp cardstock tap noise
+    const tapBuf = this.createNoiseBuffer(ctx, 0.038, (i, total, white) => {
+      const t = i / total;
+      return white * Math.pow(1 - t, 3.2);
+    });
+    const tapSrc = ctx.createBufferSource();
+    tapSrc.buffer = tapBuf;
+    const tapFilter = ctx.createBiquadFilter();
+    tapFilter.type = 'bandpass';
+    tapFilter.frequency.setValueAtTime(1650, now);
+    tapFilter.Q.setValueAtTime(1.4, now);
+    const tapG = ctx.createGain();
+    tapG.gain.setValueAtTime(0.16, now);
+    tapG.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+    tapSrc.connect(tapFilter);
+    tapFilter.connect(tapG);
+    tapG.connect(this.sfxGain);
+    tapSrc.start(now);
+
+    // 3. Sparkling foil chime pop
+    const pop = ctx.createOscillator();
+    const popG = ctx.createGain();
+    pop.type = 'sine';
+    pop.frequency.setValueAtTime(523.25 * pitchScale, now + 0.008);
+    pop.frequency.exponentialRampToValueAtTime(783.99 * pitchScale, now + 0.085);
+    popG.gain.setValueAtTime(0.0001, now + 0.008);
+    popG.gain.linearRampToValueAtTime(0.09, now + 0.018);
+    popG.gain.exponentialRampToValueAtTime(0.0001, now + 0.21);
+    pop.connect(popG);
+    popG.connect(this.sfxGain);
+    pop.start(now + 0.008);
+    pop.stop(now + 0.22);
+  }
+
+  // Gentle downward puff tick when removing a sticker stamp
+  async playStickerRemove() {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(480, now);
+    osc.frequency.exponentialRampToValueAtTime(210, now + 0.09);
+    g.gain.setValueAtTime(0.09, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  // Smoothly duck background music box while a personal voice note plays
+  setDucked(ducked: boolean) {
+    if (!this.ctx || !this.masterGain || !this.isPlaying) return;
+    const now = this.ctx.currentTime;
+    const target = ducked
+      ? Math.max(this.volume * 0.18, 0.0001)
+      : Math.max(this.volume, 0.0001);
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setTargetAtTime(target, now, 0.12);
   }
 
   dispose() {

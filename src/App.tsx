@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Mail, Sparkles, Sticker } from 'lucide-react';
+import { Bookmark, BookOpen, Home, Mail, Reply, Sparkles, Sticker } from 'lucide-react';
 import {
   CARD_TEMPLATES,
   getTemplateById,
+  type CardTemplate,
 } from './data/cardTemplates';
+import { getFestivalArtOverride } from './data/festivalArt';
+import type { FontPairingId } from './data/fontPairings';
 import type { MetallicFoilId } from './data/metallicFoils';
+import {
+  getOccasionById,
+  type OccasionId,
+  type OccasionSpec,
+} from './data/occasions';
+import { getLocalizedOccasionCopy } from './data/occasionTranslations';
 import {
   MAX_PLACED_STICKERS,
   type PlacedSticker,
@@ -35,7 +44,21 @@ import { LanguageSelector } from './components/LanguageSelector';
 import { ChristmasCountdownBanner } from './components/ChristmasCountdownBanner';
 import { StickerStampDrawer } from './components/StickerStampDrawer';
 import { ShareCardModal } from './components/ShareCardModal';
-import { CHRISTMAS_SONGS, ChristmasJukebox } from './utils/christmasJukebox';
+import { OccasionSwitcher } from './components/OccasionSwitcher';
+import { DraftsDrawer } from './components/DraftsDrawer';
+import { HomePage } from './components/HomePage';
+import {
+  deleteDraftEntry,
+  duplicateDraftEntry,
+  loadDrafts,
+  saveDraftEntry,
+  type CardDraft,
+} from './utils/draftsStorage';
+import {
+  CHRISTMAS_SONGS,
+  ChristmasJukebox,
+  getDefaultSongIdForOccasion,
+} from './utils/christmasJukebox';
 
 interface InitialCardState {
   recipientName: string;
@@ -47,6 +70,10 @@ interface InitialCardState {
   language: LanguageCode;
   stickers: PlacedSticker[];
   foilFinish: MetallicFoilId;
+  fontPairing: FontPairingId;
+  occasionId: OccasionId;
+  customDateIso: string;
+  voiceNoteDataUrl: string | null;
   openedFromSharedLink: boolean;
 }
 
@@ -65,6 +92,10 @@ function readInitialStateFromUrl(): InitialCardState {
       language: browserLang,
       stickers: [],
       foilFinish: 'gold',
+      fontPairing: 'calligraphy',
+      occasionId: 'christmas',
+      customDateIso: '',
+      voiceNoteDataUrl: null,
       openedFromSharedLink: false,
     };
   }
@@ -84,6 +115,10 @@ function readInitialStateFromUrl(): InitialCardState {
       language,
       stickers: [],
       foilFinish: 'gold',
+      fontPairing: 'calligraphy',
+      occasionId: 'christmas',
+      customDateIso: '',
+      voiceNoteDataUrl: null,
       openedFromSharedLink: false,
     };
   }
@@ -124,16 +159,27 @@ function readInitialStateFromUrl(): InitialCardState {
     }
   }
 
+  const parsedOccasionId: OccasionId = parsed.occasionId ?? 'christmas';
+  const occasionDefaults = getOccasionById(parsedOccasionId);
+
   return {
     recipientName: parsed.recipientName ?? 'Priya',
     senderName: parsed.senderName ?? 'Rahul',
-    message: parsed.message ?? t.defaultWish,
-    couponText: parsed.couponText ?? t.defaultCoupon,
+    message:
+      parsed.message ??
+      (parsedOccasionId === 'christmas' ? t.defaultWish : occasionDefaults.defaultWish),
+    couponText:
+      parsed.couponText ??
+      (parsedOccasionId === 'christmas' ? t.defaultCoupon : occasionDefaults.defaultCoupon),
     cardId: parsedCardId,
     songId: parsedSongId,
     language,
     stickers: parsed.stickers ?? [],
     foilFinish: parsed.foilFinish ?? 'gold',
+    fontPairing: parsed.fontPairing ?? 'calligraphy',
+    occasionId: parsedOccasionId,
+    customDateIso: parsed.customDateIso ?? '',
+    voiceNoteDataUrl: parsed.voiceNoteDataUrl ?? null,
     openedFromSharedLink:
       parsed.hasSharedData && Boolean(parsed.recipientName?.trim()),
   };
@@ -177,7 +223,17 @@ export default function App() {
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [photoFrameStyle, setPhotoFrameStyle] = useState<PhotoFrameStyle>('polaroid');
   const [photoCaption, setPhotoCaption] = useState('');
+  const [voiceNoteDataUrl, setVoiceNoteDataUrl] = useState<string | null>(initial.voiceNoteDataUrl);
   const [foilFinish, setFoilFinish] = useState<MetallicFoilId>(initial.foilFinish);
+  const [fontPairing, setFontPairing] = useState<FontPairingId>(initial.fontPairing);
+  const [occasionId, setOccasionId] = useState<OccasionId>(initial.occasionId);
+  const [useFestivalArt, setUseFestivalArt] = useState<boolean>(
+    initial.occasionId !== 'christmas' && initial.cardId === 1
+  );
+  const [customDateIso, setCustomDateIso] = useState<string>(initial.customDateIso);
+  const [isBookOpen, setIsBookOpen] = useState(false);
+  const [draftsDrawerOpen, setDraftsDrawerOpen] = useState(false);
+  const [drafts, setDrafts] = useState<CardDraft[]>(() => loadDrafts());
   const [selectedCardId, setSelectedCardId] = useState(initial.cardId);
   const [copied, setCopied] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -185,8 +241,11 @@ export default function App() {
   const [resolvedShareUrl, setResolvedShareUrl] = useState<string | null>(null);
   const [isShortened, setIsShortened] = useState(false);
 
-  // 3D Velvet Envelope Intro (always shown first on load & shared links)
-  const [showEnvelope, setShowEnvelope] = useState(true);
+  // Show editorial homepage on direct visits; jump straight to wax-seal envelope for shared links
+  const [viewMode, setViewMode] = useState<'home' | 'studio'>(
+    initial.openedFromSharedLink ? 'studio' : 'home'
+  );
+  const [showEnvelope, setShowEnvelope] = useState(initial.openedFromSharedLink);
 
   // Senior-friendly Aa+ Large Text accessibility mode
   const [largeText, setLargeText] = useState(false);
@@ -213,10 +272,37 @@ export default function App() {
 
   const t = TRANSLATIONS[language];
   const langMeta = getLanguageMeta(language);
-  const selectedTemplate = useMemo(
+  const activeOccasion = useMemo(() => getOccasionById(occasionId), [occasionId]);
+  const localizedOccasion = useMemo(
+    () =>
+      getLocalizedOccasionCopy(occasionId, language, {
+        shortLabel: activeOccasion.shortLabel,
+        headline: activeOccasion.headline,
+        kicker: activeOccasion.kicker,
+        defaultWish: activeOccasion.defaultWish,
+        defaultCoupon: activeOccasion.defaultCoupon,
+        countdownTitle: activeOccasion.countdownTitle,
+      }),
+    [occasionId, language, activeOccasion]
+  );
+  const baseTemplate = useMemo(
     () => getTemplateById(selectedCardId),
     [selectedCardId]
   );
+  const effectiveTemplate: CardTemplate = useMemo(() => {
+    if (!useFestivalArt) return baseTemplate;
+    const override = getFestivalArtOverride(occasionId);
+    if (!override) return baseTemplate;
+    return {
+      ...baseTemplate,
+      name: override.label,
+      imageSrc: override.imageSrc,
+      scrimClass: override.scrimClass,
+      imageFramingClass: override.framingClass,
+      isLightSurface: false,
+      messageTextClass: 'text-slate-100',
+    };
+  }, [baseTemplate, useFestivalArt, occasionId]);
 
   // Sync HTML lang & dir (automatic RTL for Arabic)
   useEffect(() => {
@@ -250,11 +336,15 @@ export default function App() {
         songId,
         language,
         message,
-        defaultMessage: t.defaultWish,
+        defaultMessage: occasionId === 'christmas' ? t.defaultWish : activeOccasion.defaultWish,
         couponText,
-        defaultCoupon: t.defaultCoupon,
+        defaultCoupon: occasionId === 'christmas' ? t.defaultCoupon : activeOccasion.defaultCoupon,
         stickers,
         foilFinish,
+        occasionId,
+        customDateIso,
+        fontPairing,
+        voiceNoteDataUrl,
       }),
     [
       recipientName,
@@ -268,6 +358,12 @@ export default function App() {
       t.defaultCoupon,
       stickers,
       foilFinish,
+      occasionId,
+      activeOccasion.defaultWish,
+      activeOccasion.defaultCoupon,
+      customDateIso,
+      fontPairing,
+      voiceNoteDataUrl,
     ]
   );
 
@@ -283,20 +379,36 @@ export default function App() {
     (nextLang: LanguageCode) => {
       const prevT = TRANSLATIONS[language];
       const nextT = TRANSLATIONS[nextLang];
-      // Update default wish & coupon smoothly if user hasn't customized them
-      if (
-        message.trim() === prevT.defaultWish.trim() ||
-        prevT.presetTexts.some((p) => p.trim() === message.trim())
-      ) {
-        setMessage(nextT.defaultWish);
-      }
-      if (couponText.trim() === prevT.defaultCoupon.trim()) {
-        setCouponText(nextT.defaultCoupon);
+      if (occasionId === 'christmas') {
+        if (
+          message.trim() === prevT.defaultWish.trim() ||
+          prevT.presetTexts.some((p) => p.trim() === message.trim())
+        ) {
+          setMessage(nextT.defaultWish);
+        }
+        if (couponText.trim() === prevT.defaultCoupon.trim()) {
+          setCouponText(nextT.defaultCoupon);
+        }
+      } else {
+        const prevLoc = getLocalizedOccasionCopy(occasionId, language, activeOccasion);
+        const nextLoc = getLocalizedOccasionCopy(occasionId, nextLang, activeOccasion);
+        if (
+          message.trim() === prevLoc.defaultWish.trim() ||
+          message.trim() === activeOccasion.defaultWish.trim()
+        ) {
+          setMessage(nextLoc.defaultWish);
+        }
+        if (
+          couponText.trim() === prevLoc.defaultCoupon.trim() ||
+          couponText.trim() === activeOccasion.defaultCoupon.trim()
+        ) {
+          setCouponText(nextLoc.defaultCoupon);
+        }
       }
       setLanguage(nextLang);
       setCopied(false);
     },
-    [language, message, couponText]
+    [language, message, couponText, occasionId, activeOccasion]
   );
 
   const handleTogglePlay = useCallback(async () => {
@@ -342,6 +454,134 @@ export default function App() {
 
   const handleEnvelopeOpenStart = useCallback((reducedMotion: boolean) => {
     void jukeboxRef.current?.playEnvelopeOpenChime(reducedMotion);
+  }, []);
+
+  const handleToggleBook = useCallback(() => {
+    setIsBookOpen((prev) => {
+      const next = !prev;
+      void jukeboxRef.current?.playBookFoldRustle(next);
+      return next;
+    });
+  }, []);
+
+  const handleScratchTick = useCallback((intensity: number) => {
+    jukeboxRef.current?.playScratchTick(intensity);
+  }, []);
+
+  const handleScratchReveal = useCallback(() => {
+    void jukeboxRef.current?.playScratchRevealChime();
+  }, []);
+
+  const handleSelectOccasion = useCallback(
+    (nextOccasion: OccasionSpec) => {
+      const nextLoc = getLocalizedOccasionCopy(nextOccasion.id, language, nextOccasion);
+      setOccasionId(nextOccasion.id);
+      setUseFestivalArt(Boolean(getFestivalArtOverride(nextOccasion.id)));
+      setMessage(
+        nextOccasion.id === 'christmas'
+          ? TRANSLATIONS[language].defaultWish
+          : nextLoc.defaultWish
+      );
+      setCouponText(
+        nextOccasion.id === 'christmas'
+          ? TRANSLATIONS[language].defaultCoupon
+          : nextLoc.defaultCoupon
+      );
+
+      // Automatically pair a festival-matched music box melody
+      const nextSongId = getDefaultSongIdForOccasion(nextOccasion.id);
+      setSongId(nextSongId);
+      jukeboxRef.current?.setSong(nextSongId);
+
+      setIsBookOpen(false);
+      setSnowBurstSignal((prev) => prev + 1);
+      setCopied(false);
+    },
+    [language]
+  );
+
+  const handleSendReplyCard = useCallback(() => {
+    const oldRecipient = recipientName.trim() || t.defaultRecipient;
+    const oldSender = senderName.trim() || 'Dear Friend';
+    setRecipientName(oldSender);
+    setSenderName(oldRecipient);
+    setMessage(
+      `Thank you so much for your thoughtful ${localizedOccasion.shortLabel} card, ${oldSender}! It truly brightened my day—wishing you warmth, joy, and bright moments ahead.`
+    );
+    setCouponText('1 coffee or sweet catch-up on me soon!');
+    setIsBookOpen(false);
+    setSnowBurstSignal((prev) => prev + 1);
+    setCopied(false);
+    document.getElementById('customize')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [recipientName, senderName, t.defaultRecipient, localizedOccasion.shortLabel]);
+
+  const handleSaveCurrentDraft = useCallback(
+    async (customTitle?: string) => {
+      const result = await saveDraftEntry({
+        title: customTitle,
+        occasionId,
+        customDateIso,
+        recipientName,
+        senderName,
+        message,
+        couponText,
+        cardId: selectedCardId,
+        songId,
+        language,
+        foilFinish,
+        stickers,
+        photoDataUrl,
+        photoFrameStyle,
+        photoCaption,
+        voiceNoteDataUrl,
+      });
+      setDrafts(result.drafts);
+    },
+    [
+      occasionId,
+      customDateIso,
+      recipientName,
+      senderName,
+      message,
+      couponText,
+      selectedCardId,
+      songId,
+      language,
+      foilFinish,
+      stickers,
+      photoDataUrl,
+      photoFrameStyle,
+      photoCaption,
+      voiceNoteDataUrl,
+    ]
+  );
+
+  const handleLoadDraft = useCallback((draft: CardDraft) => {
+    setOccasionId(draft.occasionId);
+    setCustomDateIso(draft.customDateIso ?? '');
+    setRecipientName(draft.recipientName);
+    setSenderName(draft.senderName);
+    setMessage(draft.message);
+    setCouponText(draft.couponText);
+    setSelectedCardId(draft.cardId);
+    setSongId(draft.songId);
+    setLanguage(draft.language);
+    setFoilFinish(draft.foilFinish ?? 'gold');
+    setStickers(draft.stickers ?? []);
+    setPhotoDataUrl(draft.photoDataUrl ?? null);
+    setPhotoFrameStyle(draft.photoFrameStyle ?? 'polaroid');
+    setPhotoCaption(draft.photoCaption ?? '');
+    setVoiceNoteDataUrl(draft.voiceNoteDataUrl ?? null);
+    setIsBookOpen(false);
+    setCopied(false);
+  }, []);
+
+  const handleDuplicateDraft = useCallback((id: string) => {
+    setDrafts(duplicateDraftEntry(id));
+  }, []);
+
+  const handleDeleteDraft = useCallback((id: string) => {
+    setDrafts(deleteDraftEntry(id));
   }, []);
 
   const triggerMagicSnowAndSleigh = useCallback(() => {
@@ -398,6 +638,7 @@ export default function App() {
 
   const handlePlaceSticker = useCallback(
     (type: StickerType, x: number, y: number) => {
+      void jukeboxRef.current?.playStickerDrop(stickers.length + 1);
       setStickers((prev) => {
         if (prev.length >= MAX_PLACED_STICKERS) return prev;
         const rotation = Math.round((Math.random() - 0.5) * 24);
@@ -414,8 +655,20 @@ export default function App() {
       });
       setCopied(false);
     },
-    []
+    [stickers.length]
   );
+
+  const handleStickerPickup = useCallback(() => {
+    void jukeboxRef.current?.playStickerPickup();
+  }, []);
+
+  const handleStickerDrop = useCallback(() => {
+    void jukeboxRef.current?.playStickerDrop(stickers.length);
+  }, [stickers.length]);
+
+  const handleVoicePlaybackChange = useCallback((playing: boolean) => {
+    jukeboxRef.current?.setDucked(playing);
+  }, []);
 
   const handleQuickPlaceSticker = useCallback(
     (type: StickerType) => {
@@ -443,6 +696,7 @@ export default function App() {
   }, []);
 
   const handleRemoveSticker = useCallback((id: string) => {
+    void jukeboxRef.current?.playStickerRemove();
     setStickers((prev) => prev.filter((item) => item.id !== id));
     setCopied(false);
   }, []);
@@ -460,10 +714,18 @@ export default function App() {
     setPhotoDataUrl(null);
     setPhotoFrameStyle('polaroid');
     setPhotoCaption('');
+    setVoiceNoteDataUrl(null);
     setFoilFinish('gold');
+    setFontPairing('calligraphy');
+    setOccasionId('christmas');
+    setUseFestivalArt(false);
+    setCustomDateIso('');
+    setIsBookOpen(false);
     setStickers([]);
     setActiveStamp(null);
     setSelectedCardId(1);
+    setSongId(1);
+    jukeboxRef.current?.setSong(1);
     setCopied(false);
 
     try {
@@ -476,6 +738,7 @@ export default function App() {
 
   const handleSelectTemplate = useCallback((templateId: number) => {
     setSelectedCardId(templateId);
+    setUseFestivalArt(false);
     setCopied(false);
 
     if (cardStageRef.current) {
@@ -499,33 +762,55 @@ export default function App() {
     triggerMagicSnowAndSleigh();
   };
 
+  if (viewMode === 'home') {
+    return (
+      <HomePage
+        language={language}
+        onLanguageChange={handleLanguageChange}
+        onEnterStudio={(occ) => {
+          if (occ) handleSelectOccasion(occ);
+          setViewMode('studio');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onPreviewEnvelope={() => {
+          setViewMode('studio');
+          setShowEnvelope(true);
+        }}
+      />
+    );
+  }
+
   return (
     <div
       dir={langMeta.dir}
       onDoubleClick={handleSkyDoubleClick}
       className="relative min-h-screen overflow-x-hidden text-slate-100"
       style={{
-        background:
-          'radial-gradient(ellipse 80% 55% at 50% -8%, rgba(235, 191, 92, 0.14) 0%, transparent 62%), radial-gradient(ellipse 70% 60% at 88% 32%, rgba(14, 68, 56, 0.42) 0%, transparent 68%), radial-gradient(ellipse 65% 65% at 12% 72%, rgba(18, 43, 86, 0.5) 0%, transparent 72%), linear-gradient(180deg, #050c1b 0%, #071923 48%, #040d18 100%)',
+        background: activeOccasion.skyGradient,
       }}
     >
       {/* Top Festive Twinkling Fairy Lights */}
       <TwinklingFairyLights />
 
-      {/* Continuous Falling Snow + Magic Snowburst Flurries */}
-      <SnowfallCanvas burstSignal={snowBurstSignal} />
-
-      {/* Animated Santa Sleigh & Reindeer Flight Overlay */}
-      <SantaSleighOverlay
-        flightKey={sleighFlightKey}
-        isFlying={isSleighFlying}
+      {/* Occasion-Matched Ambient Particles (Snow / Confetti / Lanterns / Stars / Petals / Hearts) */}
+      <SnowfallCanvas
+        burstSignal={snowBurstSignal}
+        particleStyle={activeOccasion.particleStyle}
       />
+
+      {/* Animated Santa Sleigh & Reindeer Flight Overlay (shown on Christmas) */}
+      {occasionId === 'christmas' && (
+        <SantaSleighOverlay
+          flightKey={sleighFlightKey}
+          isFlying={isSleighFlying}
+        />
+      )}
 
       {/* 3D Luxury Velvet Envelope Intro */}
       <AnimatePresence>
         {showEnvelope && (
           <LuxuryEnvelopeIntro
-            template={selectedTemplate}
+            template={effectiveTemplate}
             foilFinish={foilFinish}
             recipientName={recipientName}
             senderName={senderName}
@@ -537,7 +822,19 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Multi-Platform Social Share Modal */}
+      {/* Offline Browser Saved Drafts Drawer */}
+      <DraftsDrawer
+        isOpen={draftsDrawerOpen}
+        drafts={drafts}
+        currentRecipientName={recipientName}
+        onClose={() => setDraftsDrawerOpen(false)}
+        onSaveCurrent={handleSaveCurrentDraft}
+        onLoadDraft={handleLoadDraft}
+        onDuplicateDraft={handleDuplicateDraft}
+        onDeleteDraft={handleDeleteDraft}
+      />
+
+      {/* Multi-Platform Social Share + QR + Download & Print Modal */}
       <ShareCardModal
         isOpen={shareModalOpen}
         shareUrl={activeShareUrl}
@@ -546,6 +843,22 @@ export default function App() {
         recipientName={recipientName}
         senderName={senderName}
         copied={copied}
+        exportOptions={{
+          template: effectiveTemplate,
+          foilFinish,
+          occasion: activeOccasion,
+          headline: occasionId === 'christmas' ? t.merryChristmas : localizedOccasion.headline,
+          kicker: occasionId === 'christmas' ? t.seasonsGreetings : localizedOccasion.kicker,
+          recipientName,
+          senderName,
+          message,
+          couponText,
+          photoDataUrl,
+          photoFrameStyle,
+          photoCaption,
+          stickers,
+          shareUrl: activeShareUrl,
+        }}
         t={t}
         onClose={() => setShareModalOpen(false)}
         onCopyLink={handleCopyLink}
@@ -555,17 +868,32 @@ export default function App() {
       <div className="relative z-20 flex min-h-screen flex-col">
         {/* Mobile-First Responsive Top Header */}
         <header className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-3 px-4 pt-14 pb-5 sm:flex-nowrap sm:gap-5 sm:px-8 sm:pt-16">
-          <a
-            href="#card-stage"
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             className="font-display text-xl font-semibold tracking-wide text-amber-100 transition-colors hover:text-amber-200 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300 sm:text-2xl"
           >
-            {t.brand}
-          </a>
+            Atelier Greetings
+          </button>
 
           <nav
             aria-label="Primary navigation"
             className="hidden items-center gap-6 text-sm font-medium text-slate-300 lg:flex"
           >
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="inline-flex items-center gap-1.5 transition-colors hover:text-amber-100 hover:underline hover:underline-offset-8 whitespace-nowrap shrink-0"
+            >
+              <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Home</span>
+            </button>
             <a
               href="#card-stage"
               className="transition-colors hover:text-amber-100 hover:underline hover:underline-offset-8 whitespace-nowrap shrink-0"
@@ -606,6 +934,22 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => setDraftsDrawerOpen(true)}
+              aria-label="Open saved drafts"
+              title="Saved drafts"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-amber-200/20 bg-[#091426]/85 px-3 py-2 text-xs font-semibold text-amber-100 transition-colors hover:border-amber-300/55 hover:bg-amber-300/12 focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap"
+            >
+              <Bookmark className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Drafts</span>
+              {drafts.length > 0 && (
+                <span className="text-[11px] tabular-nums text-amber-200/85">
+                  ({drafts.length})
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setLargeText((prev) => !prev)}
               aria-pressed={largeText}
               aria-label={t.largeText}
@@ -622,19 +966,43 @@ export default function App() {
           </div>
         </header>
 
-        {/* Hero / Live Countdown Banner + Center Card & Live Customizer Stage */}
+        {/* Hero / Occasion Switcher + Live Countdown Banner + Center Card & Live Customizer Stage */}
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-3 pb-20 sm:px-8 sm:pt-6">
-          {/* Festive Live Christmas Countdown Banner */}
-          <ChristmasCountdownBanner t={t} largeText={largeText} />
+          {/* Year-Round Festival & Milestone Occasion Switcher */}
+          <OccasionSwitcher
+            selectedId={occasionId}
+            customDateIso={customDateIso}
+            language={language}
+            onSelect={handleSelectOccasion}
+            onCustomDateChange={setCustomDateIso}
+          />
+
+          {/* Festive Live Flip-Clock Countdown Banner */}
+          <ChristmasCountdownBanner
+            occasion={activeOccasion}
+            customDateIso={customDateIso}
+            localizedTitle={localizedOccasion.countdownTitle}
+            localizedShortLabel={localizedOccasion.shortLabel}
+            t={t}
+            largeText={largeText}
+          />
 
           {initial.openedFromSharedLink && !showEnvelope && (
-            <div className="mb-6 text-center">
+            <div className="mb-6 flex flex-col items-center justify-center gap-2.5 text-center sm:flex-row sm:gap-4">
               <p className="font-display text-lg italic text-amber-200/90 sm:text-xl">
                 {t.sharedArrivalNotice}{' '}
                 <span className="font-semibold not-italic text-amber-100">
                   {initial.recipientName}
                 </span>
               </p>
+              <button
+                type="button"
+                onClick={handleSendReplyCard}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-amber-300/50 bg-amber-300/18 px-4 py-1.5 text-xs font-semibold text-amber-50 shadow-sm transition-colors hover:bg-amber-300/28 focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap"
+              >
+                <Reply className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Send Thank-You Card Back</span>
+              </button>
             </div>
           )}
 
@@ -646,8 +1014,12 @@ export default function App() {
             {/* Dominant Focal Anchor: Center 3D Luxury Card + Interactive Stage Controls */}
             <div className="flex flex-col items-center lg:col-span-6">
               <GreetingCard3D
-                template={selectedTemplate}
+                template={effectiveTemplate}
                 foilFinish={foilFinish}
+                fontPairing={fontPairing}
+                occasion={activeOccasion}
+                localizedOccasion={localizedOccasion}
+                isBookOpen={isBookOpen}
                 recipientName={recipientName}
                 senderName={senderName}
                 message={message}
@@ -655,17 +1027,38 @@ export default function App() {
                 photoDataUrl={photoDataUrl}
                 photoFrameStyle={photoFrameStyle}
                 photoCaption={photoCaption}
+                voiceNoteDataUrl={voiceNoteDataUrl}
                 largeText={largeText}
                 t={t}
                 stickers={stickers}
                 activeStamp={activeStamp}
+                onToggleBook={handleToggleBook}
+                onScratchTick={handleScratchTick}
+                onScratchReveal={handleScratchReveal}
                 onPlaceSticker={handlePlaceSticker}
                 onMoveSticker={handleMoveSticker}
                 onRemoveSticker={handleRemoveSticker}
+                onStickerPickup={handleStickerPickup}
+                onStickerDrop={handleStickerDrop}
+                onVoicePlaybackChange={handleVoicePlaybackChange}
               />
 
-              {/* Interactive Stage Actions: Sticker Stamps, Magic Snow & Replay Envelope */}
+              {/* Interactive Stage Actions: Open Inside, Sticker Stamps, Magic Burst & Replay Envelope */}
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  aria-pressed={isBookOpen}
+                  onClick={handleToggleBook}
+                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap ${
+                    isBookOpen
+                      ? 'border-amber-300/80 bg-amber-300/22 text-amber-50'
+                      : 'border-amber-200/35 bg-[#0e1d36]/88 text-amber-100 hover:border-amber-300/70 hover:bg-amber-300/18'
+                  }`}
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                  <span>{isBookOpen ? 'Close Inside' : 'Open Inside'}</span>
+                </button>
+
                 <button
                   type="button"
                   aria-expanded={stickerDrawerOpen}
@@ -692,7 +1085,7 @@ export default function App() {
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-amber-200/25 bg-[#0a1629]/80 px-4 py-2 text-xs font-medium text-amber-100 transition-colors hover:border-amber-300/60 hover:bg-amber-300/15 focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
-                  <span>{t.magicSnow}</span>
+                  <span>{occasionId === 'christmas' ? t.magicSnow : 'Magic Burst'}</span>
                 </button>
 
                 <button
@@ -705,9 +1098,10 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Interactive Holiday Sticker Stamp Drawer */}
+              {/* Interactive Holiday & Festival Sticker Stamp Drawer */}
               <StickerStampDrawer
                 isOpen={stickerDrawerOpen}
+                occasion={activeOccasion}
                 activeStamp={activeStamp}
                 placedCount={stickers.length}
                 t={t}
@@ -735,8 +1129,11 @@ export default function App() {
                 photoDataUrl={photoDataUrl}
                 photoFrameStyle={photoFrameStyle}
                 photoCaption={photoCaption}
+                voiceNoteDataUrl={voiceNoteDataUrl}
                 foilFinish={foilFinish}
-                selectedTemplate={selectedTemplate}
+                fontPairing={fontPairing}
+                occasion={activeOccasion}
+                selectedTemplate={effectiveTemplate}
                 language={language}
                 largeText={largeText}
                 t={t}
@@ -750,7 +1147,13 @@ export default function App() {
                 onPhotoChange={setPhotoDataUrl}
                 onPhotoFrameStyleChange={setPhotoFrameStyle}
                 onPhotoCaptionChange={setPhotoCaption}
+                onVoiceNoteChange={(url) => {
+                  setVoiceNoteDataUrl(url);
+                  setCopied(false);
+                }}
+                onVoicePlaybackChange={handleVoicePlaybackChange}
                 onFoilFinishChange={setFoilFinish}
+                onFontPairingChange={setFontPairing}
                 onShare={handleShare}
                 onReset={handleReset}
               />

@@ -10,6 +10,24 @@ import {
   foilIdFromShortCode,
   type MetallicFoilId,
 } from '../data/metallicFoils';
+import {
+  getOccasionById,
+  occasionIdFromShortCode,
+  type OccasionId,
+} from '../data/occasions';
+import {
+  FONT_PAIRINGS,
+  fontPairingFromShortCode,
+  type FontPairingId,
+} from '../data/fontPairings';
+import {
+  isAllowedShortenedUrl,
+  isPublicSafeHttpUrl,
+  isSafeAudioDataUrl,
+  safeJsonParse,
+  sanitizeText,
+  stripDangerousKeys,
+} from './security';
 
 export interface CompactCardPayload {
   /** recipientName */
@@ -30,6 +48,14 @@ export interface CompactCardPayload {
   k?: string;
   /** metallic foil finish shortCode: g | r | p */
   fl?: 'g' | 'r' | 'p';
+  /** occasion shortCode */
+  oc?: string;
+  /** optional custom date ISO (YYYY-MM-DD) for birthday/anniversary/wedding */
+  cd?: string;
+  /** font pairing shortCode: c | r | m */
+  fp?: 'c' | 'r' | 'm';
+  /** optional compact base64 audio data URL for short voice greetings */
+  vn?: string;
 }
 
 // --- Lossless UTF-8 LZ-Byte Compression -> URL-Safe Base64 ---
@@ -139,16 +165,18 @@ export function encodeCardData(payload: CompactCardPayload): string {
 }
 
 export function decodeCardData(encoded: string | null): CompactCardPayload | null {
-  if (!encoded || encoded.length < 2) return null;
+  if (!encoded || encoded.length < 2 || encoded.length > 160_000) return null;
   try {
     const mode = encoded[0];
+    if (mode !== 'z' && mode !== 'r') return null;
     const body = encoded.slice(1);
     const bytes = base64UrlToBytes(body);
     const jsonBytes = mode === 'z' ? lzDecompressBytes(bytes) : bytes;
+    if (jsonBytes.length > 320_000) return null;
     const json = new TextDecoder().decode(jsonBytes);
-    const parsed = JSON.parse(json) as CompactCardPayload;
-    if (!parsed || typeof parsed !== 'object') return null;
-    return parsed;
+    const parsed = safeJsonParse<CompactCardPayload>(json);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return stripDangerousKeys(parsed);
   } catch {
     return null;
   }
@@ -166,31 +194,55 @@ export function buildCompactCardUrl(options: {
   defaultCoupon: string;
   stickers: PlacedSticker[];
   foilFinish: MetallicFoilId;
+  occasionId?: OccasionId;
+  customDateIso?: string;
+  fontPairing?: FontPairingId;
+  voiceNoteDataUrl?: string | null;
 }): string {
   if (typeof window === 'undefined') return '';
 
   const payload: CompactCardPayload = {};
-  if (options.recipientName.trim()) payload.t = options.recipientName.trim();
-  if (options.senderName.trim()) payload.f = options.senderName.trim();
+  const cleanRecipient = sanitizeText(options.recipientName, 32).trim();
+  const cleanSender = sanitizeText(options.senderName, 32).trim();
+  if (cleanRecipient) payload.t = cleanRecipient;
+  if (cleanSender) payload.f = cleanSender;
   if (options.cardId !== 1) payload.c = options.cardId;
   if (options.songId !== 1) payload.s = options.songId;
   if (options.language !== 'en') payload.l = options.language;
   if (options.foilFinish !== 'gold') {
     payload.fl = METALLIC_FOILS[options.foilFinish].shortCode;
   }
+  if (options.occasionId && options.occasionId !== 'christmas') {
+    payload.oc = getOccasionById(options.occasionId).shortCode;
+  }
+  if (options.customDateIso && /^\d{4}-\d{2}-\d{2}$/.test(options.customDateIso)) {
+    payload.cd = options.customDateIso;
+  }
+  if (options.fontPairing && options.fontPairing !== 'calligraphy') {
+    payload.fp = FONT_PAIRINGS[options.fontPairing].shortCode;
+  }
 
-  const trimmedMsg = options.message.trim();
+  const trimmedMsg = sanitizeText(options.message, 280).trim();
   if (trimmedMsg && trimmedMsg !== options.defaultMessage.trim()) {
     payload.m = trimmedMsg;
   }
 
-  const trimmedCoupon = options.couponText.trim();
+  const trimmedCoupon = sanitizeText(options.couponText, 90).trim();
   if (trimmedCoupon && trimmedCoupon !== options.defaultCoupon.trim()) {
     payload.p = trimmedCoupon;
   }
 
   if (options.stickers.length > 0) {
     payload.k = encodeStickersToParam(options.stickers);
+  }
+
+  // Only embed compact safe audio clips inside the URL so links stay fast & shareable
+  if (
+    options.voiceNoteDataUrl &&
+    options.voiceNoteDataUrl.length <= 28_000 &&
+    isSafeAudioDataUrl(options.voiceNoteDataUrl)
+  ) {
+    payload.vn = options.voiceNoteDataUrl;
   }
 
   const encoded = encodeCardData(payload);
@@ -208,15 +260,33 @@ export function parseCardUrlParams(search: string) {
     if (decoded) {
       return {
         hasSharedData: true,
-        recipientName: typeof decoded.t === 'string' ? decoded.t.slice(0, 32) : undefined,
-        senderName: typeof decoded.f === 'string' ? decoded.f.slice(0, 32) : undefined,
-        cardId: typeof decoded.c === 'number' ? decoded.c : undefined,
-        songId: typeof decoded.s === 'number' ? decoded.s : undefined,
+        recipientName:
+          typeof decoded.t === 'string' ? sanitizeText(decoded.t, 32) : undefined,
+        senderName:
+          typeof decoded.f === 'string' ? sanitizeText(decoded.f, 32) : undefined,
+        cardId:
+          typeof decoded.c === 'number' && Number.isInteger(decoded.c)
+            ? decoded.c
+            : undefined,
+        songId:
+          typeof decoded.s === 'number' && Number.isInteger(decoded.s)
+            ? decoded.s
+            : undefined,
         language: isSupportedLanguage(decoded.l) ? decoded.l : undefined,
-        message: typeof decoded.m === 'string' ? decoded.m.slice(0, 280) : undefined,
-        couponText: typeof decoded.p === 'string' ? decoded.p.slice(0, 90) : undefined,
-        stickers: decoded.k ? decodeStickersFromParam(decoded.k) : [],
+        message:
+          typeof decoded.m === 'string' ? sanitizeText(decoded.m, 280) : undefined,
+        couponText:
+          typeof decoded.p === 'string' ? sanitizeText(decoded.p, 90) : undefined,
+        stickers:
+          typeof decoded.k === 'string' ? decodeStickersFromParam(decoded.k) : [],
         foilFinish: foilIdFromShortCode(decoded.fl),
+        occasionId: occasionIdFromShortCode(decoded.oc),
+        customDateIso:
+          typeof decoded.cd === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(decoded.cd)
+            ? decoded.cd
+            : undefined,
+        fontPairing: fontPairingFromShortCode(decoded.fp),
+        voiceNoteDataUrl: isSafeAudioDataUrl(decoded.vn) ? decoded.vn : null,
       };
     }
   }
@@ -247,40 +317,28 @@ export function parseCardUrlParams(search: string) {
 
   return {
     hasSharedData: true,
-    recipientName: toParam !== null ? toParam.slice(0, 32) : undefined,
-    senderName: fromParam !== null ? fromParam.slice(0, 32) : undefined,
+    recipientName: toParam !== null ? sanitizeText(toParam, 32) : undefined,
+    senderName: fromParam !== null ? sanitizeText(fromParam, 32) : undefined,
     cardParam,
     songParam,
     language: isSupportedLanguage(langParam) ? langParam : undefined,
-    message: msgParam !== null && msgParam.trim() ? msgParam.slice(0, 280) : undefined,
+    message:
+      msgParam !== null && msgParam.trim() ? sanitizeText(msgParam, 280) : undefined,
     couponText:
-      couponParam !== null && couponParam.trim() ? couponParam.slice(0, 90) : undefined,
+      couponParam !== null && couponParam.trim()
+        ? sanitizeText(couponParam, 90)
+        : undefined,
     stickers: decodeStickersFromParam(stampsParam),
     foilFinish: foilIdFromShortCode(foilParam),
+    occasionId: occasionIdFromShortCode(params.get('occasion')),
+    customDateIso: undefined as string | undefined,
+    fontPairing: fontPairingFromShortCode(params.get('font')),
+    voiceNoteDataUrl: null as string | null,
   };
 }
 
 // --- Automatic URL Shortener (Server Proxy -> is.gd -> TinyURL -> Compact Fallback) ---
 const shortUrlCache = new Map<string, string>();
-
-function isPublicHttpUrl(urlStr: string): boolean {
-  try {
-    const parsed = new URL(urlStr);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host.endsWith('.local')
-    ) {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export async function shortenCardUrl(compactUrl: string): Promise<{
   url: string;
@@ -295,7 +353,7 @@ export async function shortenCardUrl(compactUrl: string): Promise<{
     return { url: cached, isShortened: true };
   }
 
-  if (!isPublicHttpUrl(compactUrl)) {
+  if (!isPublicSafeHttpUrl(compactUrl)) {
     return { url: compactUrl, isShortened: false };
   }
 
@@ -312,8 +370,8 @@ export async function shortenCardUrl(compactUrl: string): Promise<{
     window.clearTimeout(timer);
 
     if (res.ok) {
-      const data = (await res.json()) as { shortUrl?: string };
-      if (data.shortUrl && /^https?:\/\//i.test(data.shortUrl)) {
+      const data = (await res.json()) as { shortUrl?: unknown };
+      if (isAllowedShortenedUrl(data?.shortUrl)) {
         shortUrlCache.set(compactUrl, data.shortUrl);
         return { url: data.shortUrl, isShortened: true };
       }
@@ -322,7 +380,7 @@ export async function shortenCardUrl(compactUrl: string): Promise<{
     // Fall through to direct CORS-friendly APIs
   }
 
-  // 2. Direct CORS-friendly is.gd JSON API
+  // 2. Direct CORS-friendly is.gd HTTPS JSON API
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 3800);
@@ -333,8 +391,8 @@ export async function shortenCardUrl(compactUrl: string): Promise<{
     window.clearTimeout(timer);
 
     if (res.ok) {
-      const data = (await res.json()) as { shorturl?: string };
-      if (data.shorturl && /^https?:\/\//i.test(data.shorturl)) {
+      const data = (await res.json()) as { shorturl?: unknown };
+      if (isAllowedShortenedUrl(data?.shorturl)) {
         shortUrlCache.set(compactUrl, data.shorturl);
         return { url: data.shorturl, isShortened: true };
       }
@@ -343,7 +401,7 @@ export async function shortenCardUrl(compactUrl: string): Promise<{
     // Fall through to TinyURL
   }
 
-  // 3. Direct TinyURL fallback
+  // 3. Direct TinyURL HTTPS fallback
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 3800);
@@ -355,7 +413,7 @@ export async function shortenCardUrl(compactUrl: string): Promise<{
 
     if (res.ok) {
       const text = (await res.text()).trim();
-      if (/^https?:\/\/tinyurl\.com\//i.test(text)) {
+      if (isAllowedShortenedUrl(text)) {
         shortUrlCache.set(compactUrl, text);
         return { url: text, isShortened: true };
       }

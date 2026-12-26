@@ -214,5 +214,164 @@ export function StickerArt({ type, className = 'h-9 w-9' }: StickerArtProps) {
           <circle cx="15" cy="34" r="2.5" fill="#fffbeb" opacity="0.85" />
         </svg>
       );
+
+    case 'diya':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <path d="M24 9 C29 16 30 22 24 25 C18 22 19 16 24 9 Z" fill="#f59e0b" />
+          <path d="M24 14 C27 18 27.5 21.5 24 23.5 C20.5 21.5 21 18 24 14 Z" fill="#fef08a" />
+          <path d="M8 26 Q24 32 40 26 Q38 39 24 40 Q10 39 8 26 Z" fill="#b45309" stroke="#fde68a" strokeWidth="1.4" />
+          <path d="M12 29 Q24 33 36 29" fill="none" stroke="#fcd34d" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'rangoli':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+            <ellipse
+              key={deg}
+              cx="24"
+              cy="13"
+              rx="4.2"
+              ry="9"
+              transform={`rotate(${deg} 24 24)`}
+              fill={deg % 90 === 0 ? '#f472b6' : '#fbbf24'}
+              stroke="#fef3c7"
+              strokeWidth="0.9"
+            />
+          ))}
+          <circle cx="24" cy="24" r="6" fill="#be123c" stroke="#fef08a" strokeWidth="1.4" />
+          <circle cx="24" cy="24" r="2.4" fill="#fef08a" />
+        </svg>
+      );
+
+    case 'crescent':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <path
+            d="M31 10 A15 15 0 1 0 38 31 A12 12 0 1 1 31 10 Z"
+            fill="#fde68a"
+            stroke="#fffbeb"
+            strokeWidth="1.2"
+          />
+          <path
+            d="M33 17 L34.2 20 L37.2 21 L34.2 22 L33 25 L31.8 22 L28.8 21 L31.8 20 Z"
+            fill="#fef08a"
+          />
+        </svg>
+      );
+
+    case 'lantern':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <line x1="24" y1="5" x2="24" y2="12" stroke="#fde68a" strokeWidth="1.8" />
+          <path d="M18 12 H30 L34 20 V33 L24 41 L14 33 V20 Z" fill="#92400e" stroke="#fde68a" strokeWidth="1.5" strokeLinejoin="round" />
+          <rect x="19" y="20" width="10" height="12" rx="5" fill="#fef08a" opacity="0.9" />
+          <circle cx="24" cy="26" r="3" fill="#fffbeb" />
+        </svg>
+      );
+
+    case 'champagne':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <g transform="rotate(-14 18 24)">
+            <path d="M13 10 H23 L21 24 C20 27 16 27 15 24 Z" fill="#fde68a" opacity="0.92" stroke="#fffbeb" strokeWidth="1.2" />
+            <line x1="18" y1="26" x2="18" y2="38" stroke="#fef3c7" strokeWidth="2" />
+            <line x1="13" y1="38" x2="23" y2="38" stroke="#fef3c7" strokeWidth="2" strokeLinecap="round" />
+          </g>
+          <g transform="rotate(14 30 24)">
+            <path d="M25 10 H35 L33 24 C32 27 28 27 27 24 Z" fill="#f5c65b" opacity="0.92" stroke="#fffbeb" strokeWidth="1.2" />
+            <line x1="30" y1="26" x2="30" y2="38" stroke="#fef3c7" strokeWidth="2" />
+            <line x1="25" y1="38" x2="35" y2="38" stroke="#fef3c7" strokeWidth="2" strokeLinecap="round" />
+          </g>
+          <circle cx="24" cy="8" r="2" fill="#fffbeb" />
+        </svg>
+      );
+
+    case 'firework':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
+            <line
+              key={deg}
+              x1="24"
+              y1="24"
+              x2="24"
+              y2={deg % 60 === 0 ? '6' : '11'}
+              transform={`rotate(${deg} 24 24)`}
+              stroke={deg % 60 === 0 ? '#fde047' : '#f472b6'}
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+          ))}
+          <circle cx="24" cy="24" r="3.5" fill="#fffbeb" />
+        </svg>
+      );
+
+    case 'gulal':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <circle cx="20" cy="22" r="10" fill="#ec4899" opacity="0.88" />
+          <circle cx="30" cy="21" r="9" fill="#38bdf8" opacity="0.85" />
+          <circle cx="25" cy="30" r="9" fill="#fbbf24" opacity="0.9" />
+          <circle cx="14" cy="30" r="3" fill="#a855f7" />
+          <circle cx="36" cy="32" r="2.8" fill="#fb7185" />
+          <circle cx="25" cy="11" r="2.4" fill="#fde047" />
+        </svg>
+      );
+
+    case 'heart':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <path
+            d="M24 40 C11 31 6 23 6 16 C6 10 11 6 16.5 6 C20 6 22.8 8 24 10.6 C25.2 8 28 6 31.5 6 C37 6 42 10 42 16 C42 23 37 31 24 40 Z"
+            fill="#e11d48"
+            stroke="#fecdd3"
+            strokeWidth="1.4"
+          />
+          <circle cx="16" cy="15" r="2.4" fill="#fda4af" opacity="0.7" />
+        </svg>
+      );
+
+    case 'rose':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <path d="M24 27 V42" stroke="#16a34a" strokeWidth="3" strokeLinecap="round" />
+          <path d="M24 34 Q16 30 14 35 Q20 38 24 35 Z" fill="#15803d" />
+          <circle cx="24" cy="18" r="10" fill="#be123c" stroke="#fecdd3" strokeWidth="1.2" />
+          <path d="M18 18 C18 13 28 11 29 18 C30 24 20 26 19 20" fill="none" stroke="#fda4af" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'rings':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <circle cx="19" cy="27" r="10" fill="none" stroke="#fde68a" strokeWidth="3.6" />
+          <circle cx="29" cy="27" r="10" fill="none" stroke="#f5c65b" strokeWidth="3.6" />
+          <polygon points="24,8 28,13 24,18 20,13" fill="#e0f2fe" stroke="#ffffff" strokeWidth="1" />
+        </svg>
+      );
+
+    case 'cake':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <rect x="22" y="11" width="4" height="10" rx="1" fill="#fde047" />
+          <path d="M24 5 C26.5 8 26.5 11 24 12 C21.5 11 21.5 8 24 5 Z" fill="#f97316" />
+          <rect x="11" y="21" width="26" height="9" rx="3" fill="#fbcfe8" stroke="#fef3c7" strokeWidth="1.2" />
+          <rect x="8" y="30" width="32" height="11" rx="3" fill="#be123c" stroke="#fde68a" strokeWidth="1.2" />
+          <path d="M10 30 Q15 35 20 30 Q24 35 28 30 Q33 35 38 30" fill="none" stroke="#fffbeb" strokeWidth="2" />
+        </svg>
+      );
+
+    case 'balloon':
+      return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+          <path d="M24 31 Q21 37 25 43" fill="none" stroke="#fde68a" strokeWidth="1.6" strokeLinecap="round" />
+          <ellipse cx="24" cy="19" rx="11" ry="13" fill="#f59e0b" stroke="#fef3c7" strokeWidth="1.3" />
+          <polygon points="22,31 26,31 24,34" fill="#d97706" />
+          <ellipse cx="19" cy="14" rx="2.5" ry="5" fill="#fffbeb" opacity="0.55" transform="rotate(-18 19 14)" />
+        </svg>
+      );
   }
 }

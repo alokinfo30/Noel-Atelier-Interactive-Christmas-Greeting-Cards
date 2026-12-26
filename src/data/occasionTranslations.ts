@@ -1,0 +1,308 @@
+import type { OccasionId } from './occasions';
+import type { LanguageCode } from '../i18n/translations';
+
+export interface LocalizedOccasionText {
+  shortLabel: string;
+  headline: string;
+  kicker: string;
+  defaultWish: string;
+  defaultCoupon: string;
+  countdownTitle: string;
+}
+
+type OccasionLangMap = Partial<Record<LanguageCode, LocalizedOccasionText>>;
+
+// Full 10-language localization for all 12 year-round festivals & milestones
+// (Christmas pulls directly from src/i18n/translations.ts)
+export const OCCASION_TRANSLATIONS: Partial<Record<OccasionId, OccasionLangMap>> = {
+  'new-year': {
+    hi: {
+      shortLabel: 'नव वर्ष',
+      headline: 'नव वर्ष की शुभकामनाएं',
+      kicker: '1 जनवरी उत्सव',
+      defaultWish: 'नए साल का हर सवेरा आपके जीवन में नई उम्मीदें, उत्तम स्वास्थ्य, सुख-समृद्धि और अनगिनत खुशियां लेकर आए।',
+      defaultCoupon: '1 शानदार न्यू ईयर डिनर ट्रीट मेरी तरफ से!',
+      countdownTitle: 'नव वर्ष काउंटडाउन',
+    },
+    es: {
+      shortLabel: 'Año Nuevo',
+      headline: '¡Feliz Año Nuevo!',
+      kicker: 'Celebración del 1 de Enero',
+      defaultWish: 'Que el nuevo año traiga sueños valientes, salud radiante y mañanas llenas de alegría compartida.',
+      defaultCoupon: '¡Válido por 1 brindis y cena especial!',
+      countdownTitle: 'Cuenta atrás para Año Nuevo',
+    },
+    fr: {
+      shortLabel: 'Nouvel An',
+      headline: 'Bonne Année !',
+      kicker: 'Célébration du 1er Janvier',
+      defaultWish: 'Que cette nouvelle année illumine chaque matin de santé, de rires sincères et de merveilleux projets.',
+      defaultCoupon: 'Bon pour 1 dîner festif et un toast !',
+      countdownTitle: 'Compte à rebours du Nouvel An',
+    },
+    de: {
+      shortLabel: 'Neujahr',
+      headline: 'Frohes Neues Jahr!',
+      kicker: 'Feier zum 1. Januar',
+      defaultWish: 'Möge das neue Jahr mutige Träume, beste Gesundheit und unvergessliche Momente voller Freude bringen.',
+      defaultCoupon: 'Gutschein für 1 festliches Neujahrsessen!',
+      countdownTitle: 'Countdown bis Neujahr',
+    },
+    pt: {
+      shortLabel: 'Ano Novo',
+      headline: 'Feliz Ano Novo!',
+      kicker: 'Celebração de 1º de Janeiro',
+      defaultWish: 'Que o novo ano traga saúde radiante, novos sonhos e muitos motivos para celebrar juntos.',
+      defaultCoupon: 'Vale 1 jantar comemorativo especial!',
+      countdownTitle: 'Contagem para o Ano Novo',
+    },
+    ar: {
+      shortLabel: 'رأس السنة',
+      headline: 'عام جديد سعيد',
+      kicker: 'احتفال 1 يناير',
+      defaultWish: 'أتمنى لك عاماً جديداً مليئاً بالصحة والفرح والبدايات المشرقة والذكريات الجميلة.',
+      defaultCoupon: 'قسيمة لعشاء احتفالي خاص!',
+      countdownTitle: 'العد التنازلي للعام الجديد',
+    },
+    zh: {
+      shortLabel: '新年',
+      headline: '新年快乐',
+      kicker: '1月1日庆典',
+      defaultWish: '愿新年的每一个清晨都充满健康、温暖、欢笑与璀璨的新梦想。',
+      defaultCoupon: '凭此券享1次新年庆祝晚宴！',
+      countdownTitle: '新年倒计时',
+    },
+    ja: {
+      shortLabel: 'お正月',
+      headline: 'あけましておめでとう',
+      kicker: '1月1日のお祝い',
+      defaultWish: '新しい一年が、健康と笑顔、そして輝く希望にあふれた素晴らしい毎日となりますように。',
+      defaultCoupon: '新年のお祝いディナー1回ご招待！',
+      countdownTitle: '新年カウントダウン',
+    },
+    ru: {
+      shortLabel: 'Новый год',
+      headline: 'С Новым годом!',
+      kicker: 'Праздник 1 января',
+      defaultWish: 'Пусть новый год принесет крепкое здоровье, смелые мечты, тепло близких и яркие победы.',
+      defaultCoupon: 'Сертификат на праздничный ужин!',
+      countdownTitle: 'До Нового года',
+    },
+  },
+  diwali: {
+    hi: {
+      shortLabel: 'दिवाली',
+      headline: 'शुभ दीपावली',
+      kicker: 'दीपों का पावन पर्व',
+      defaultWish: 'माँ लक्ष्मी और श्री गणेश की कृपा से आपका घर दीपों के उजाले, सुख-समृद्धि, शांति और मिठास से सदा जगमगाता रहे।',
+      defaultCoupon: '1 घर की बनी मिठाई और मसाला चाय ट्रीट!',
+      countdownTitle: 'दिवाली काउंटडाउन',
+    },
+    es: {
+      shortLabel: 'Diwali',
+      headline: '¡Feliz Diwali!',
+      kicker: 'Festival de las Luces',
+      defaultWish: 'Que la luz cálida de las diyas ilumine tu hogar con paz, prosperidad y dulces momentos en familia.',
+      defaultCoupon: '¡Válido por 1 caja de dulces y té chai!',
+      countdownTitle: 'Cuenta atrás para Diwali',
+    },
+    fr: {
+      shortLabel: 'Diwali',
+      headline: 'Joyeux Diwali !',
+      kicker: 'Fête des Lumières',
+      defaultWish: 'Que les lampes dorées illuminent votre maison de prospérité, de sérénité et de joie partagée.',
+      defaultCoupon: 'Bon pour 1 boîte de douceurs et chai !',
+      countdownTitle: 'Compte à rebours de Diwali',
+    },
+    de: {
+      shortLabel: 'Diwali',
+      headline: 'Frohes Diwali!',
+      kicker: 'Fest der Lichter',
+      defaultWish: 'Möge das warme Licht der Diyas dein Zuhause mit Glück, Frieden und Wohlstand erfüllen.',
+      defaultCoupon: 'Gutschein für 1 Box Süßigkeiten & Chai!',
+      countdownTitle: 'Countdown bis Diwali',
+    },
+    pt: {
+      shortLabel: 'Diwali',
+      headline: 'Feliz Diwali!',
+      kicker: 'Festival das Luzes',
+      defaultWish: 'Que as luzes douradas tragam prosperidade, paz e alegria sem fim para o seu lar.',
+      defaultCoupon: 'Vale 1 caixa de doces e chá chai!',
+      countdownTitle: 'Contagem para Diwali',
+    },
+    ar: {
+      shortLabel: 'ديوالي',
+      headline: 'ديوالي سعيد',
+      kicker: 'مهرجان الأضواء',
+      defaultWish: 'أتمنى أن يضيء نور المصابيح بيتك بالسلام والازدهار والفرح الدائم.',
+      defaultCoupon: 'قسيمة لصندوق حلويات وشاي دافئ!',
+      countdownTitle: 'العد التنازلي لديوالي',
+    },
+    zh: {
+      shortLabel: '排灯节',
+      headline: '排灯节快乐',
+      kicker: '光明节庆',
+      defaultWish: '愿温暖的灯火照亮你的家园，带来平安、富足与甜蜜欢聚。',
+      defaultCoupon: '凭此券享1盒手工甜点与热茶！',
+      countdownTitle: '排灯节倒计时',
+    },
+    ja: {
+      shortLabel: 'ディワリ',
+      headline: 'ハッピーディワリ',
+      kicker: '光の祭典',
+      defaultWish: '温かい灯火があなたのご家庭を平和と繁栄、そして幸せな笑顔で照らしますように。',
+      defaultCoupon: '甘いお菓子とチャイ1回プレゼント！',
+      countdownTitle: 'ディワリカウントダウン',
+    },
+    ru: {
+      shortLabel: 'Дивали',
+      headline: 'Счастливого Дивали!',
+      kicker: 'Праздник огней',
+      defaultWish: 'Пусть теплый свет огней озарит ваш дом миром, процветанием и радостью в кругу семьи.',
+      defaultCoupon: 'Сертификат на сладости и чай!',
+      countdownTitle: 'До Дивали',
+    },
+  },
+  eid: {
+    hi: {
+      shortLabel: 'ईद',
+      headline: 'ईद मुबारक',
+      kicker: 'खुशियों और बरकत का दिन',
+      defaultWish: 'ईद के इस मुबारक मौके पर आपके घर में अमन, खुशी, अच्छी सेहत और अपनों की ढेर सारी दुआएं बनी रहें।',
+      defaultCoupon: '1 खास ईद दावत और सेवइयों का निमंत्रण!',
+      countdownTitle: 'ईद काउंटडाउन',
+    },
+    ar: {
+      shortLabel: 'عيد الفطر',
+      headline: 'عيد مبارك',
+      kicker: 'أطيب التهاني والبركات',
+      defaultWish: 'تقبل الله منا ومنكم صالح الأعمال، وأعاد عليكم العيد بالخير واليمن والبركات.',
+      defaultCoupon: 'دعوة خاصة لوليمة العيد والحلوى!',
+      countdownTitle: 'العد التنازلي للعيد',
+    },
+    es: { shortLabel: 'Eid', headline: '¡Eid Mubarak!', kicker: 'Celebración Bendecida', defaultWish: 'Que este Eid llene tu hogar de paz, salud, risas generosas y dulces reuniones.', defaultCoupon: '¡Válido por 1 cena especial de Eid!', countdownTitle: 'Cuenta atrás para Eid' },
+    fr: { shortLabel: 'Aïd', headline: 'Aïd Moubarak !', kicker: 'Célébration Bénie', defaultWish: 'Que cet Aïd remplisse votre maison de paix, de joie et de bénédictions durables.', defaultCoupon: 'Bon pour 1 festin de l’Aïd !', countdownTitle: 'Compte à rebours de l’Aïd' },
+    de: { shortLabel: 'Eid', headline: 'Eid Mubarak!', kicker: 'Gesegnetes Fest', defaultWish: 'Möge dieses Eid dein Zuhause mit Frieden, Wärme und herzlichen Begegnungen füllen.', defaultCoupon: 'Gutschein für 1 festliches Eid-Essen!', countdownTitle: 'Countdown bis Eid' },
+    pt: { shortLabel: 'Eid', headline: 'Eid Mubarak!', kicker: 'Celebração Abençoada', defaultWish: 'Que este Eid traga paz, saúde e alegria para você e toda a sua família.', defaultCoupon: 'Vale 1 jantar especial de Eid!', countdownTitle: 'Contagem para Eid' },
+    zh: { shortLabel: '开斋节', headline: '开斋节快乐', kicker: '平安与祝福', defaultWish: '愿这个美好的开斋节为你和家人带来安宁、喜悦与丰盛的祝福。', defaultCoupon: '凭此券享1次节日家宴！', countdownTitle: '开斋节倒计时' },
+    ja: { shortLabel: 'イード', headline: 'イード・ムバラク', kicker: '祝福のお祝い', defaultWish: 'この祝福された日が、あなたとご家族に平和と喜びをもたらしますように。', defaultCoupon: '特別なお祝いディナーご招待！', countdownTitle: 'イードカウントダウン' },
+    ru: { shortLabel: 'Ид', headline: 'Ид Мубарак!', kicker: 'Светлый праздник', defaultWish: 'Пусть этот благословенный праздник наполнит ваш дом миром, здоровьем и радостью.', defaultCoupon: 'Приглашение на праздничный ужин!', countdownTitle: 'До праздника Ид' },
+  },
+  holi: {
+    hi: {
+      shortLabel: 'होली',
+      headline: 'होली की शुभकामनाएं',
+      kicker: 'रंगों का उमंग भरा पर्व',
+      defaultWish: 'रंगों का यह त्यौहार आपके जीवन में खुशहाली, मधुर दोस्ती, मीठी गुजिया और ढेर सारी हंसी के रंग भर दे।',
+      defaultCoupon: '1 होली ब्रंच और मिठाई पार्टी मेरी तरफ से!',
+      countdownTitle: 'होली काउंटडाउन',
+    },
+    es: { shortLabel: 'Holi', headline: '¡Feliz Holi!', kicker: 'Festival de los Colores', defaultWish: 'Que la vida llene tus días de alegría, risas y los colores más brillantes.', defaultCoupon: '¡Válido por 1 brunch festivo!', countdownTitle: 'Cuenta atrás para Holi' },
+    fr: { shortLabel: 'Holi', headline: 'Joyeux Holi !', kicker: 'Fête des Couleurs', defaultWish: 'Que le printemps colore chaque instant de bonheur, d’amitié et de rires.', defaultCoupon: 'Bon pour 1 brunch coloré !', countdownTitle: 'Compte à rebours de Holi' },
+    de: { shortLabel: 'Holi', headline: 'Frohes Holi!', kicker: 'Fest der Farben', defaultWish: 'Möge dein Jahr in leuchtenden Farben des Glücks und der Freundschaft strahlen.', defaultCoupon: 'Gutschein für 1 festlichen Brunch!', countdownTitle: 'Countdown bis Holi' },
+    pt: { shortLabel: 'Holi', headline: 'Feliz Holi!', kicker: 'Festival das Cores', defaultWish: 'Que a vida pinte seus dias com risadas, amizade e cores vibrantes.', defaultCoupon: 'Vale 1 brunch festivo!', countdownTitle: 'Contagem para Holi' },
+    ar: { shortLabel: 'هولي', headline: 'هولي سعيد', kicker: 'مهرجان الألوان', defaultWish: 'أتمنى أن تلون الحياة أيامك بالفرح والصداقة والضحكات الجميلة.', defaultCoupon: 'قسيمة لفطور احتفالي مميز!', countdownTitle: 'العد التنازلي لهولي' },
+    zh: { shortLabel: '洒红节', headline: '洒红节快乐', kicker: '色彩节庆', defaultWish: '愿生活为你洒满幸福、友谊与绚丽明亮的春日色彩。', defaultCoupon: '凭此券享1次春日早午餐！', countdownTitle: '洒红节倒计时' },
+    ja: { shortLabel: 'ホーリー', headline: 'ハッピーホーリー', kicker: '色の祭典', defaultWish: '春の光と鮮やかな色が、あなたの毎日を笑顔と友情で満たしますように。', defaultCoupon: '楽しいブランチ1回プレゼント！', countdownTitle: 'ホーリーカウントダウン' },
+    ru: { shortLabel: 'Холи', headline: 'Счастливого Холи!', kicker: 'Праздник красок', defaultWish: 'Пусть жизнь раскрасит каждый ваш день радостью, смехом и яркой весной.', defaultCoupon: 'Сертификат на праздничный бранч!', countdownTitle: 'До Холи' },
+  },
+  valentine: {
+    hi: { shortLabel: 'वैलेंटाइन', headline: 'हैप्पी वैलेंटाइन्स डे', kicker: 'प्यार और साथ का दिन', defaultWish: 'आपकी मुस्कान और साथ हर दिन को खास बना देता है—आज और हमेशा ढेर सारा प्यार।', defaultCoupon: '1 कैंडललाइट डिनर डेट मेरी तरफ से!', countdownTitle: 'वैलेंटाइन काउंटडाउन' },
+    es: { shortLabel: 'San Valentín', headline: 'Feliz San Valentín', kicker: 'Con Todo Mi Corazón', defaultWish: 'Cada risa y momento tranquilo contigo es mi historia favorita. Gracias por llenar mi vida de luz.', defaultCoupon: '¡Válido por 1 cena romántica!', countdownTitle: 'Cuenta atrás para San Valentín' },
+    fr: { shortLabel: 'Saint-Valentin', headline: 'Joyeuse Saint-Valentin', kicker: 'Avec Tout Mon Amour', defaultWish: 'Chaque instant partagé avec toi illumine ma vie. Merci d’être mon plus beau voyage.', defaultCoupon: 'Bon pour 1 dîner aux chandelles !', countdownTitle: 'Compte à rebours' },
+    de: { shortLabel: 'Valentinstag', headline: 'Alles Liebe', kicker: 'Von Ganzem Herzen', defaultWish: 'Jeder Moment mit dir macht die Welt wärmer und heller. Schön, dass es dich gibt.', defaultCoupon: 'Gutschein für 1 Candle-Light-Dinner!', countdownTitle: 'Valentinstag-Countdown' },
+    pt: { shortLabel: 'Namorados', headline: 'Feliz Dia dos Namorados', kicker: 'Com Todo o Meu Amor', defaultWish: 'Cada risada ao seu lado é minha memória preferida. Obrigado por iluminar minha vida.', defaultCoupon: 'Vale 1 jantar à luz de velas!', countdownTitle: 'Contagem regressiva' },
+    ar: { shortLabel: 'عيد الحب', headline: 'عيد حب سعيد', kicker: 'بكل محبتي', defaultWish: 'كل لحظة هادئة وضحكة صادقة معك تجعل حياتي أجمل وأدفأ.', defaultCoupon: 'قسيمة لعشاء رومانسي على ضوء الشموع!', countdownTitle: 'العد التنازلي' },
+    zh: { shortLabel: '情人节', headline: '情人节快乐', kicker: '致我最爱的人', defaultWish: '与你共度的每一个平凡清晨与笑容，都是我最珍贵的风景。', defaultCoupon: '凭此券享1次烛光晚餐约会！', countdownTitle: '情人节倒计时' },
+    ja: { shortLabel: 'バレンタイン', headline: 'ハッピーバレンタイン', kicker: '心をこめて', defaultWish: 'あなたと分かち合う笑顔のすべてが、私にとっていちばん大切な宝物です。', defaultCoupon: 'キャンドルライトディナーご招待！', countdownTitle: 'バレンタインまで' },
+    ru: { shortLabel: 'Валентин', headline: 'С Днём влюблённых', kicker: 'С любовью', defaultWish: 'Каждая улыбка рядом с тобой делает мир теплее и светлее. Бесконечно ценю тебя.', defaultCoupon: 'Романтический ужин при свечах!', countdownTitle: 'До Дня влюблённых' },
+  },
+  birthday: {
+    hi: { shortLabel: 'जन्मदिन', headline: 'जन्मदिन मुबारक', kicker: 'आपका खास दिन', defaultWish: 'जन्मदिन की ढेर सारी शुभकामनाएं! आने वाला साल नई सफलताएं, उत्तम सेहत और अनगिनत खुशियां लेकर आए।', defaultCoupon: '1 बर्थडे डिनर और आपकी पसंद का केक!', countdownTitle: 'जन्मदिन काउंटडाउन' },
+    es: { shortLabel: 'Cumpleaños', headline: '¡Feliz Cumpleaños!', kicker: 'Pide Un Deseo', defaultWish: 'Que este nuevo año de vida venga lleno de aventuras, salud, risas y pastel delicioso.', defaultCoupon: '¡Válido por 1 cena de cumpleaños!', countdownTitle: 'Cuenta atrás' },
+    fr: { shortLabel: 'Anniversaire', headline: 'Joyeux Anniversaire', kicker: 'Fais Un Vœu', defaultWish: 'Que cette nouvelle bougie ouvre un chapitre lumineux de santé, de rires et de réussites.', defaultCoupon: 'Bon pour 1 dîner d’anniversaire !', countdownTitle: 'Compte à rebours' },
+    de: { shortLabel: 'Geburtstag', headline: 'Alles Gute!', kicker: 'Wünsch Dir Was', defaultWish: 'Alles Liebe zum Geburtstag! Möge dein neues Lebensjahr voller Freude und schöner Abenteuer sein.', defaultCoupon: 'Gutschein für 1 Geburtstagsessen!', countdownTitle: 'Geburtstags-Countdown' },
+    pt: { shortLabel: 'Aniversário', headline: 'Feliz Aniversário!', kicker: 'Faça Um Pedido', defaultWish: 'Que este novo ciclo traga saúde, conquistas e muitos momentos inesquecíveis.', defaultCoupon: 'Vale 1 jantar e bolo especial!', countdownTitle: 'Contagem regressiva' },
+    ar: { shortLabel: 'عيد ميلاد', headline: 'عيد ميلاد سعيد', kicker: 'تمنَّ أمنية', defaultWish: 'أتمنى لك عاماً جديداً مليئاً بالنجاح والصحة والسعادة والذكريات الجميلة.', defaultCoupon: 'قسيمة لعشاء وكعكة عيد ميلاد!', countdownTitle: 'العد التنازلي' },
+    zh: { shortLabel: '生日', headline: '生日快乐', kicker: '许下美好心愿', defaultWish: '愿新的一岁平安喜乐、万事胜意，每一天都像今天一样闪耀。', defaultCoupon: '凭此券享1次生日大餐与蛋糕！', countdownTitle: '生日倒计时' },
+    ja: { shortLabel: '誕生日', headline: 'お誕生日おめでとう', kicker: '願いを込めて', defaultWish: '新しい一年が、笑顔と素敵な冒険、そして幸せな出来事に満ちていますように。', defaultCoupon: 'バースデーディナー＆ケーキご招待！', countdownTitle: '誕生日まで' },
+    ru: { shortLabel: 'День рождения', headline: 'С Днём рождения!', kicker: 'Загадай желание', defaultWish: 'Пусть новый год жизни подарит крепкое здоровье, яркие путешествия и море счастья.', defaultCoupon: 'Праздничный ужин и торт в подарок!', countdownTitle: 'До дня рождения' },
+  },
+  easter: {
+    hi: { shortLabel: 'ईस्टर', headline: 'हैप्पी ईस्टर', kicker: 'नई उम्मीदों का वसंत', defaultWish: 'ईस्टर का यह पावन दिन आपके जीवन में शांति, नई ऊर्जा और वसंत की ढेर सारी खुशियाँ लेकर आए।', defaultCoupon: '1 शानदार ईस्टर ब्रंच मेरी तरफ से!', countdownTitle: 'ईस्टर काउंटडाउन' },
+    es: { shortLabel: 'Pascua', headline: '¡Feliz Pascua!', kicker: 'Alegría de Primavera', defaultWish: 'Que esta Pascua renueve tu hogar con luz, esperanza, salud y dulces momentos en familia.', defaultCoupon: '¡Válido por 1 brunch de Pascua!', countdownTitle: 'Cuenta atrás para Pascua' },
+    fr: { shortLabel: 'Pâques', headline: 'Joyeuses Pâques !', kicker: 'Renouveau du Printemps', defaultWish: 'Que ces fêtes de Pâques remplissent votre maison de douceur, de joie et de beaux matins.', defaultCoupon: 'Bon pour 1 brunch de Pâques !', countdownTitle: 'Compte à rebours de Pâques' },
+    de: { shortLabel: 'Ostern', headline: 'Frohe Ostern!', kicker: 'Frühlingsfreude', defaultWish: 'Möge dieses Osterfest dein Zuhause mit Sonnenschein, Hoffnung und warmen Momenten füllen.', defaultCoupon: 'Gutschein für 1 Osterbrunch!', countdownTitle: 'Oster-Countdown' },
+    pt: { shortLabel: 'Páscoa', headline: 'Feliz Páscoa!', kicker: 'Alegria da Primavera', defaultWish: 'Que a Páscoa traga paz, renovação e doces encontros com quem você ama.', defaultCoupon: 'Vale 1 brunch especial de Páscoa!', countdownTitle: 'Contagem para a Páscoa' },
+    ar: { shortLabel: 'الفصح', headline: 'عيد فصح سعيد', kicker: 'بهجة الربيع', defaultWish: 'أتمنى أن يملأ هذا العيد بيتك بالأمل والسلام واللحظات الدافئة مع العائلة.', defaultCoupon: 'قسيمة لفطور احتفالي خاص!', countdownTitle: 'العد التنازلي للفصح' },
+    zh: { shortLabel: '复活节', headline: '复活节快乐', kicker: '春日新生的喜悦', defaultWish: '愿这个温柔的春天为你带来希望、平安与满满的欢聚时光。', defaultCoupon: '凭此券享1次春日早午餐！', countdownTitle: '复活节倒计时' },
+    ja: { shortLabel: 'イースター', headline: 'ハッピーイースター', kicker: '春の訪れ', defaultWish: '穏やかな春の光と新しい希望が、あなたとご家族を優しく包みますように。', defaultCoupon: 'イースターブランチご招待！', countdownTitle: 'イースターまで' },
+    ru: { shortLabel: 'Пасха', headline: 'Светлой Пасхи!', kicker: 'Весеннее обновление', defaultWish: 'Пусть этот светлый праздник наполнит ваш дом теплом, миром и весенней радостью.', defaultCoupon: 'Приглашение на праздничный бранч!', countdownTitle: 'До Пасхи' },
+  },
+  'mothers-day': {
+    hi: { shortLabel: 'मदर्स डे', headline: 'हैप्पी मदर्स डे', kicker: 'माँ के नाम आभार', defaultWish: 'आपके निःस्वार्थ प्रेम, धैर्य और ममता ने हर दिन को सुरक्षित और सुंदर बनाया है। धन्यवाद माँ।', defaultCoupon: '1 पूरा दिन आराम और आपकी पसंद का लंच!', countdownTitle: 'मदर्स डे काउंटडाउन' },
+    es: { shortLabel: 'Día de la Madre', headline: 'Feliz Día de la Madre', kicker: 'Con Gratitud Infinita', defaultWish: 'Tu amor sereno, tu fuerza y tu calidez hacen que nuestro hogar brille cada día.', defaultCoupon: '¡Válido por 1 día de descanso y almuerzo!', countdownTitle: 'Cuenta atrás' },
+    fr: { shortLabel: 'Fête des Mères', headline: 'Bonne Fête Maman', kicker: 'Avec Toute Ma Tendresse', defaultWish: 'Merci pour ta patience infinie, ta douceur et tout l’amour qui guide nos vies.', defaultCoupon: 'Bon pour 1 journée détente & déjeuner !', countdownTitle: 'Compte à rebours' },
+    de: { shortLabel: 'Muttertag', headline: 'Alles Gute zum Muttertag', kicker: 'Von Herzen Danke', defaultWish: 'Deine Liebe, Wärme und Ruhe geben uns jeden Tag Halt. Danke für alles.', defaultCoupon: 'Gutschein für 1 Verwöhntag & Essen!', countdownTitle: 'Muttertags-Countdown' },
+    pt: { shortLabel: 'Dia das Mães', headline: 'Feliz Dia das Mães', kicker: 'Com Todo Meu Carinho', defaultWish: 'Seu amor generoso e sua força iluminam cada passo da nossa família.', defaultCoupon: 'Vale 1 dia inteiro de descanso!', countdownTitle: 'Contagem regressiva' },
+    ar: { shortLabel: 'عيد الأم', headline: 'عيد أم سعيد', kicker: 'بكل الامتنان والحب', defaultWish: 'شكراً لحنانك اللامحدود وصبرك الجميل الذي يجعل بيتنا دافئاً دائماً.', defaultCoupon: 'يوم كامل للراحة وغداء من اختيارك!', countdownTitle: 'العد التنازلي' },
+    zh: { shortLabel: '母亲节', headline: '母亲节快乐', kicker: '感恩有您', defaultWish: '感谢您无私的爱、耐心与温暖，让家的每一天都闪闪发光。', defaultCoupon: '凭此券享1天放松与专属午餐！', countdownTitle: '母亲节倒计时' },
+    ja: { shortLabel: '母の日', headline: 'お母さんありがとう', kicker: '感謝をこめて', defaultWish: 'いつも変わらぬ優しさと愛情で包んでくれて、本当にありがとう。', defaultCoupon: 'のんびり休日＆ランチご招待！', countdownTitle: '母の日まで' },
+    ru: { shortLabel: 'День матери', headline: 'С Днём матери!', kicker: 'С любовью и благодарностью', defaultWish: 'Спасибо за твою нежность, мудрость и тепло, которое согревает нас каждый день.', defaultCoupon: 'День отдыха и праздничный обед!', countdownTitle: 'До Дня матери' },
+  },
+  'fathers-day': {
+    hi: { shortLabel: 'फादर्स डे', headline: 'हैप्पी फादर्स डे', kicker: 'पापा के नाम सम्मान', defaultWish: 'आपका मार्गदर्शन, भरोसा और शांत साहस हमेशा हमारी सबसे बड़ी ताकत रहा है।', defaultCoupon: '1 पसंदीदा डिनर और चाय की शाम!', countdownTitle: 'फादर्स डे काउंटडाउन' },
+    es: { shortLabel: 'Día del Padre', headline: 'Feliz Día del Padre', kicker: 'Con Todo Mi Respeto', defaultWish: 'Gracias por tu sabiduría, tu humor y ser siempre nuestro apoyo más firme.', defaultCoupon: '¡Válido por 1 cena favorita!', countdownTitle: 'Cuenta atrás' },
+    fr: { shortLabel: 'Fête des Pères', headline: 'Bonne Fête Papa', kicker: 'Avec Gratitude', defaultWish: 'Merci pour tes conseils précieux, ta force tranquille et tous nos souvenirs.', defaultCoupon: 'Bon pour 1 dîner de ton choix !', countdownTitle: 'Compte à rebours' },
+    de: { shortLabel: 'Vatertag', headline: 'Alles Gute zum Vatertag', kicker: 'Herzlichen Dank', defaultWish: 'Danke für deine Unterstützung, deinen Rat und deinen wunderbaren Humor.', defaultCoupon: 'Gutschein für 1 Lieblingsessen!', countdownTitle: 'Vatertags-Countdown' },
+    pt: { shortLabel: 'Dia dos Pais', headline: 'Feliz Dia dos Pais', kicker: 'Com Admiração', defaultWish: 'Obrigado pela sabedoria, apoio e por estar sempre ao nosso lado.', defaultCoupon: 'Vale 1 jantar especial!', countdownTitle: 'Contagem regressiva' },
+    ar: { shortLabel: 'عيد الأب', headline: 'عيد أب سعيد', kicker: 'بكل التقدير', defaultWish: 'شكراً لحكمتك ودعمك الدائم الذي يمنحنا القوة والأمان كل يوم.', defaultCoupon: 'قسيمة لعشاء مفضل مع العائلة!', countdownTitle: 'العد التنازلي' },
+    zh: { shortLabel: '父亲节', headline: '父亲节快乐', kicker: '致敬守护', defaultWish: '感谢您沉稳的守护、智慧的指引和一直以来的支持。', defaultCoupon: '凭此券享1次最爱的晚餐！', countdownTitle: '父亲节倒计时' },
+    ja: { shortLabel: '父の日', headline: 'お父さんありがとう', kicker: '敬意をこめて', defaultWish: 'いつも家族を支え、温かく見守ってくれて本当にありがとう。', defaultCoupon: 'お好きなディナーご招待！', countdownTitle: '父の日まで' },
+    ru: { shortLabel: 'День отца', headline: 'С Днём отца!', kicker: 'С уважением и теплом', defaultWish: 'Спасибо за мудрые советы, поддержку и твою надежную силу.', defaultCoupon: 'Любимый ужин в твою честь!', countdownTitle: 'До Дня отца' },
+  },
+  thanksgiving: {
+    hi: { shortLabel: 'थैंक्सगिविंग', headline: 'आभार दिवस की शुभकामनाएं', kicker: 'कृतज्ञता का उत्सव', defaultWish: 'इस पावन अवसर पर आपके साथ, स्नेह और ढेर सारी खुशनुमा यादों के लिए दिल से धन्यवाद।', defaultCoupon: '1 गर्मागर्म पारिवारिक दावत का वादा!', countdownTitle: 'थैंक्सगिविंग काउंटडाउन' },
+    es: { shortLabel: 'Acción de Gracias', headline: 'Feliz Día de Gracias', kicker: 'Con Gratitud', defaultWish: 'En esta temporada doy gracias por tu compañía, tu bondad y nuestra mesa compartida.', defaultCoupon: '¡Válido por 1 cena acogedora!', countdownTitle: 'Cuenta atrás' },
+    fr: { shortLabel: 'Thanksgiving', headline: 'Joyeux Thanksgiving', kicker: 'Avec Gratitude', defaultWish: 'En cette saison, je suis profondément reconnaissant pour votre présence et votre chaleur.', defaultCoupon: 'Bon pour 1 dîner convivial !', countdownTitle: 'Compte à rebours' },
+    de: { shortLabel: 'Thanksgiving', headline: 'Frohes Erntedankfest', kicker: 'Voller Dankbarkeit', defaultWish: 'Ich bin dankbar für jeden gemeinsamen Moment, dein Lachen und deine Freundschaft.', defaultCoupon: 'Gutschein für 1 gemütliches Essen!', countdownTitle: 'Countdown' },
+    pt: { shortLabel: 'Ação de Graças', headline: 'Feliz Ação de Graças', kicker: 'Com Gratidão', defaultWish: 'Sou muito grato por sua presença, carinho e por todas as memórias juntos.', defaultCoupon: 'Vale 1 jantar acolhedor!', countdownTitle: 'Contagem regressiva' },
+    ar: { shortLabel: 'عيد الشكر', headline: 'عيد شكر سعيد', kicker: 'بكل الامتنان', defaultWish: 'أشعر بامتنان عميق لوجودك الدافئ وللذكريات الجميلة التي نشاركها.', defaultCoupon: 'دعوة لعشاء عائلي دافئ!', countdownTitle: 'العد التنازلي' },
+    zh: { shortLabel: '感恩节', headline: '感恩节快乐', kicker: '心怀感激', defaultWish: '衷心感谢你一直以来的陪伴、善意与温暖的欢聚时光。', defaultCoupon: '凭此券享1次暖心晚餐！', countdownTitle: '感恩节倒计时' },
+    ja: { shortLabel: '感謝祭', headline: 'ハッピーサンクスギビング', kicker: '感謝をこめて', defaultWish: 'いつも温かい笑顔と素敵な時間を分かち合ってくれてありがとう。', defaultCoupon: '温かいディナーご招待！', countdownTitle: '感謝祭まで' },
+    ru: { shortLabel: 'Благодарение', headline: 'С Днём благодарения!', kicker: 'С благодарностью', defaultWish: 'Искренне благодарю за тепло, поддержку и радость каждого совместного дня.', defaultCoupon: 'Приглашение на уютный ужин!', countdownTitle: 'До праздника' },
+  },
+  anniversary: {
+    hi: { shortLabel: 'सालगिरह', headline: 'सालगिरह मुबारक', kicker: 'एक और सुनहरा वर्ष', defaultWish: 'आप दोनों का साथ हर गुजरते साल के साथ और गहरा, खुशहाल और प्रेरणादायक होता रहे।', defaultCoupon: '1 वीकेंड ब्रंच या डिनर डेट!', countdownTitle: 'सालगिरह काउंटडाउन' },
+    es: { shortLabel: 'Aniversario', headline: 'Feliz Aniversario', kicker: 'Otro Año Juntos', defaultWish: 'Por otro capítulo lleno de complicidad, risas y un amor que crece cada día.', defaultCoupon: '¡Válido por 1 escapada o cena!', countdownTitle: 'Cuenta atrás' },
+    fr: { shortLabel: 'Anniversaire', headline: 'Joyeux Anniversaire', kicker: 'Une Année de Plus', defaultWish: 'À une nouvelle année de complicité, de tendresse et de souvenirs inoubliables.', defaultCoupon: 'Bon pour 1 dîner romantique !', countdownTitle: 'Compte à rebours' },
+    de: { shortLabel: 'Jubiläum', headline: 'Alles Gute zum Jubiläum', kicker: 'Ein Weiteres Jahr', defaultWish: 'Auf viele weitere Jahre voller Liebe, Vertrauen und unvergesslicher Momente.', defaultCoupon: 'Gutschein für 1 romantisches Dinner!', countdownTitle: 'Countdown' },
+    pt: { shortLabel: 'Aniversário', headline: 'Feliz Aniversário', kicker: 'Mais Um Ano Juntos', defaultWish: 'Que o amor e a parceria de vocês fiquem ainda mais fortes a cada novo capítulo.', defaultCoupon: 'Vale 1 jantar comemorativo!', countdownTitle: 'Contagem regressiva' },
+    ar: { shortLabel: 'ذكرى سنوية', headline: 'ذكرى سعيدة', kicker: 'عام جديد معاً', defaultWish: 'أتمنى لكما أعواماً كثيرة مليئة بالمودة والتفاهم والذكريات السعيدة.', defaultCoupon: 'قسيمة لعشاء احتفالي رومانسي!', countdownTitle: 'العد التنازلي' },
+    zh: { shortLabel: '纪念日', headline: '周年快乐', kicker: '又一个璀璨之年', defaultWish: '愿你们的爱意与默契岁岁年年愈发深厚，共赴更多美好篇章。', defaultCoupon: '凭此券享1次浪漫纪念晚餐！', countdownTitle: '纪念日倒计时' },
+    ja: { shortLabel: '記念日', headline: '記念日おめでとう', kicker: 'これからもずっと', defaultWish: '重なる年月とともに、ふたりの絆と笑顔がさらに深く輝きますように。', defaultCoupon: '記念日ディナーご招待！', countdownTitle: '記念日まで' },
+    ru: { shortLabel: 'Годовщина', headline: 'С годовщиной!', kicker: 'Ещё один прекрасный год', defaultWish: 'Пусть ваша любовь и нежность становятся только крепче с каждым новым годом.', defaultCoupon: 'Романтический ужин на двоих!', countdownTitle: 'До годовщины' },
+  },
+  wedding: {
+    hi: { shortLabel: 'शादी', headline: 'विवाह की शुभकामनाएं', kicker: 'नए जीवन की शुरुआत', defaultWish: 'आप दोनों को जीवनभर के साथ, आपसी सम्मान, सुख-समृद्धि और अनगिनत खुशियों की ढेर सारी बधाइयाँ।', defaultCoupon: '1 शानदार न्यूलीवेड डिनर ट्रीट!', countdownTitle: 'शादी काउंटडाउन' },
+    es: { shortLabel: 'Boda', headline: '¡Felicidades!', kicker: 'Un Nuevo Capítulo', defaultWish: 'Que su vida juntos esté bendecida con paciencia, risas y un hogar lleno de paz.', defaultCoupon: '¡Válido por 1 cena de celebración!', countdownTitle: 'Cuenta atrás' },
+    fr: { shortLabel: 'Mariage', headline: 'Tous Nos Vœux !', kicker: 'Une Belle Vie À Deux', defaultWish: 'Que votre union s’épanouisse dans la tendresse, le rire et des souvenirs radieux.', defaultCoupon: 'Bon pour 1 dîner de jeunes mariés !', countdownTitle: 'Compte à rebours' },
+    de: { shortLabel: 'Hochzeit', headline: 'Herzlichen Glückwunsch!', kicker: 'Ein Gemeinsames Leben', defaultWish: 'Möge eure Ehe voller Vertrauen, Freude und wunderschöner gemeinsamer Jahre sein.', defaultCoupon: 'Gutschein für 1 Hochzeitsessen!', countdownTitle: 'Countdown' },
+    pt: { shortLabel: 'Casamento', headline: 'Felicidades ao Casal!', kicker: 'Um Novo Começo', defaultWish: 'Que esta união seja repleta de cumplicidade, paz e muitas alegrias compartilhadas.', defaultCoupon: 'Vale 1 jantar de celebração!', countdownTitle: 'Contagem regressiva' },
+    ar: { shortLabel: 'زفاف', headline: 'ألف مبروك الزواج', kicker: 'بداية حياة سعيدة', defaultWish: 'بارك الله لكما وجمع بينكما في خير، وأدام بيتكما عامراً بالمودة والفرح.', defaultCoupon: 'دعوة خاصة لعشاء احتفالي!', countdownTitle: 'العد التنازلي' },
+    zh: { shortLabel: '婚礼', headline: '新婚快乐', kicker: '百年好合', defaultWish: '愿你们携手同行，彼此珍惜，一生温暖相伴、喜乐安康。', defaultCoupon: '凭此券享1次新婚祝贺晚宴！', countdownTitle: '婚礼倒计时' },
+    ja: { shortLabel: '結婚式', headline: 'ご結婚おめでとうございます', kicker: '新たな門出', defaultWish: 'おふたりの歩む道が、愛と笑顔、そして温かい幸せで満ちあふれますように。', defaultCoupon: 'お祝いディナー1回ご招待！', countdownTitle: '結婚式まで' },
+    ru: { shortLabel: 'Свадьба', headline: 'Совет да любовь!', kicker: 'Новая глава жизни', defaultWish: 'Пусть ваш союз будет наполнен теплом, пониманием, смехом и долгим счастьем.', defaultCoupon: 'Праздничный ужин для молодожёнов!', countdownTitle: 'До свадьбы' },
+  },
+};
+
+export function getLocalizedOccasionCopy(
+  occasionId: OccasionId,
+  language: LanguageCode,
+  fallback: LocalizedOccasionText
+): LocalizedOccasionText {
+  if (language === 'en') return fallback;
+  const hit = OCCASION_TRANSLATIONS[occasionId]?.[language];
+  if (!hit) return fallback;
+  return hit;
+}

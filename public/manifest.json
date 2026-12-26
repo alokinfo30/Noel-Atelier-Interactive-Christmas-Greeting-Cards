@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Atelier Greetings — Animated Festival & Holiday Cards",
+  "short_name": "Atelier",
+  "description": "Craft, animate, download, and share luxury wax-sealed greeting cards with music, metallic foils, and custom wishes for every festival of the year.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#050c1b",
+  "background_color": "#050c1b",
+  "icons": [
+    {
+      "src": "/envelope-preview.png",
+      "sizes": "1000x525",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
