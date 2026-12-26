@@ -1,4 +1,5 @@
-// Pure Web Audio API 4-Song Christmas Music-Box Synthesizer + Festive Sound Effects
+// Native HTML5 Audio Music Player (pure-JS WAV synth + custom uploads) + Guarded Optional Web Audio SFX
+import { disposeSynthesizedMusicCache, synthesizeSongToWavUrl } from './musicWavSynth';
 
 interface NoteEvent {
   freq: number; // Hz (0 = rest)
@@ -574,180 +575,193 @@ export function getSongById(id: number): ChristmasSong {
 }
 
 export class ChristmasJukebox {
-  private ctx: AudioContext | null = null;
-  private masterGain: GainNode | null = null;
-  private sfxGain: GainNode | null = null;
+  // Primary music playback uses native HTML5 <audio> (zero AudioContext renderer failure risk)
+  private musicAudio: HTMLAudioElement | null = null;
+  private activeMusicSrc = '';
+  private customTrackDataUrl: string | null = null;
   private isPlaying = false;
-  private timerId: number | null = null;
-  private noteIndex = 0;
   private currentSongId = 1;
   private volume = 0.7;
+  private isDucked = false;
+
+  // Optional tactile sound effects use a guarded Web Audio context with fault circuit-breaker
+  private ctx: AudioContext | null = null;
+  private sfxGain: GainNode | null = null;
+  private sfxDisabled = false;
+
+  private ensureMusicAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    if (!this.musicAudio) {
+      const audio = new Audio();
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.volume = this.computeEffectiveVolume();
+      this.musicAudio = audio;
+    }
+    return this.musicAudio;
+  }
+
+  private computeEffectiveVolume(): number {
+    const base = Math.max(0, Math.min(1, this.volume));
+    return this.isDucked ? base * 0.18 : base;
+  }
+
+  private resolveCurrentMusicSrc(): string {
+    if (this.customTrackDataUrl) return this.customTrackDataUrl;
+    const song = getSongById(this.currentSongId);
+    return synthesizeSongToWavUrl(song);
+  }
+
+  private loadTrackIntoAudio(resetTime = true) {
+    const audio = this.ensureMusicAudio();
+    if (!audio) return;
+    const nextSrc = this.resolveCurrentMusicSrc();
+    if (this.activeMusicSrc !== nextSrc) {
+      audio.src = nextSrc;
+      this.activeMusicSrc = nextSrc;
+      if (resetTime) {
+        try {
+          audio.currentTime = 0;
+        } catch {
+          // Ignore seek errors before metadata loads
+        }
+      }
+    } else if (resetTime) {
+      try {
+        audio.currentTime = 0;
+      } catch {
+        // Ignore seek errors
+      }
+    }
+    audio.volume = this.computeEffectiveVolume();
+  }
 
   private ensureContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
+    if (this.sfxDisabled || typeof window === 'undefined') return null;
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext;
-    if (!AudioCtx) return null;
+    if (!AudioCtx) {
+      this.sfxDisabled = true;
+      return null;
+    }
+
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+      this.sfxGain = null;
+    }
 
     if (!this.ctx) {
-      this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
-      this.masterGain.connect(this.ctx.destination);
-
-      this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.setValueAtTime(0.55, this.ctx.currentTime);
-      this.sfxGain.connect(this.ctx.destination);
+      try {
+        const ctx = new AudioCtx();
+        const sfxGain = ctx.createGain();
+        sfxGain.gain.setValueAtTime(0.55, ctx.currentTime);
+        sfxGain.connect(ctx.destination);
+        this.ctx = ctx;
+        this.sfxGain = sfxGain;
+      } catch {
+        this.sfxDisabled = true;
+        this.ctx = null;
+        this.sfxGain = null;
+        return null;
+      }
     }
     return this.ctx;
   }
 
-  private playChimeTone(
-    freq: number,
-    durationSec: number,
-    gainPeak: number,
-    song: ChristmasSong,
-    destination: AudioNode | null
-  ) {
-    if (!this.ctx || !destination || freq <= 0) return;
-
-    const now = this.ctx.currentTime;
-
-    const osc1 = this.ctx.createOscillator();
-    const g1 = this.ctx.createGain();
-    osc1.type = song.waveType;
-    osc1.frequency.setValueAtTime(freq, now);
-
-    g1.gain.setValueAtTime(0.0001, now);
-    g1.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
-    g1.gain.exponentialRampToValueAtTime(0.0001, now + durationSec + 0.55);
-
-    osc1.connect(g1);
-    g1.connect(destination);
-
-    const osc2 = this.ctx.createOscillator();
-    const g2 = this.ctx.createGain();
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(freq * song.overtoneMultiplier, now);
-
-    g2.gain.setValueAtTime(0.0001, now);
-    g2.gain.linearRampToValueAtTime(gainPeak * song.overtoneGain, now + 0.008);
-    g2.gain.exponentialRampToValueAtTime(
-      0.0001,
-      now + Math.min(durationSec * 0.85, 0.5)
-    );
-
-    osc2.connect(g2);
-    g2.connect(destination);
-
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + durationSec + 0.6);
-    osc2.stop(now + Math.min(durationSec * 0.85, 0.5) + 0.06);
+  private async prepareSfxContext(): Promise<{ ctx: AudioContext; dest: GainNode } | null> {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || this.sfxDisabled) return null;
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        this.sfxDisabled = true;
+        return null;
+      }
+    }
+    if (ctx.state !== 'running') return null;
+    return { ctx, dest: this.sfxGain };
   }
 
-  private scheduleNext() {
-    if (!this.isPlaying) return;
-
-    const song = getSongById(this.currentSongId);
-    const note = song.notes[this.noteIndex % song.notes.length];
-    const durationMs = note.beats * song.beatMs;
-
-    if (note.freq > 0) {
-      this.playChimeTone(
-        note.freq,
-        durationMs / 1000,
-        0.16,
-        song,
-        this.masterGain
-      );
-    }
-    if (note.harmony && note.harmony > 0) {
-      this.playChimeTone(
-        note.harmony,
-        (durationMs / 1000) * 1.35,
-        0.065,
-        song,
-        this.masterGain
-      );
-    }
-
-    this.noteIndex = (this.noteIndex + 1) % song.notes.length;
-
-    this.timerId = window.setTimeout(() => {
-      this.scheduleNext();
-    }, durationMs);
+  private runSfxSafely(fn: (ctx: AudioContext, dest: GainNode) => void) {
+    void (async () => {
+      try {
+        const ready = await this.prepareSfxContext();
+        if (!ready) return;
+        fn(ready.ctx, ready.dest);
+      } catch {
+        this.sfxDisabled = true;
+      }
+    })();
   }
 
   setSong(songId: number) {
     this.currentSongId = songId;
-    this.noteIndex = 0;
+    this.customTrackDataUrl = null;
     if (this.isPlaying) {
-      if (this.timerId !== null) {
-        window.clearTimeout(this.timerId);
-        this.timerId = null;
+      this.loadTrackIntoAudio(true);
+      const audio = this.ensureMusicAudio();
+      if (audio) {
+        void audio.play().catch(() => {
+          this.isPlaying = false;
+        });
       }
-      this.scheduleNext();
+    } else if (this.musicAudio) {
+      this.activeMusicSrc = '';
+    }
+  }
+
+  setCustomTrack(dataUrl: string | null) {
+    this.customTrackDataUrl = dataUrl;
+    if (this.isPlaying) {
+      this.loadTrackIntoAudio(true);
+      const audio = this.ensureMusicAudio();
+      if (audio) {
+        void audio.play().catch(() => {
+          this.isPlaying = false;
+        });
+      }
+    } else {
+      this.activeMusicSrc = '';
     }
   }
 
   setVolume(vol: number) {
     this.volume = Math.max(0, Math.min(1, vol));
-    if (this.ctx && this.masterGain && this.isPlaying) {
-      const now = this.ctx.currentTime;
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(
-        Math.max(this.volume, 0.0001),
-        now,
-        0.06
-      );
+    if (this.musicAudio) {
+      this.musicAudio.volume = this.computeEffectiveVolume();
     }
   }
 
   async start(songId?: number): Promise<boolean> {
-    if (typeof songId === 'number') {
+    if (typeof songId === 'number' && !this.customTrackDataUrl) {
       this.currentSongId = songId;
     }
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return false;
+    const audio = this.ensureMusicAudio();
+    if (!audio) return false;
 
-    if (ctx.state === 'suspended') {
-      await ctx.resume();
+    try {
+      this.loadTrackIntoAudio(false);
+      audio.volume = this.computeEffectiveVolume();
+      await audio.play();
+      this.isPlaying = true;
+      return true;
+    } catch {
+      this.isPlaying = false;
+      return false;
     }
-
-    if (this.isPlaying) return true;
-    this.isPlaying = true;
-    const now = ctx.currentTime;
-    this.masterGain.gain.cancelScheduledValues(now);
-    this.masterGain.gain.setValueAtTime(
-      Math.max(this.masterGain.gain.value, 0.0001),
-      now
-    );
-    this.masterGain.gain.linearRampToValueAtTime(
-      Math.max(this.volume, 0.0001),
-      now + 0.3
-    );
-
-    this.scheduleNext();
-    return true;
   }
 
   stop() {
     this.isPlaying = false;
-    if (this.timerId !== null) {
-      window.clearTimeout(this.timerId);
-      this.timerId = null;
-    }
-    if (this.ctx && this.masterGain) {
-      const now = this.ctx.currentTime;
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setValueAtTime(
-        Math.max(this.masterGain.gain.value, 0.0001),
-        now
-      );
-      this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.22);
+    if (this.musicAudio) {
+      try {
+        this.musicAudio.pause();
+      } catch {
+        // Ignore
+      }
     }
   }
 
@@ -974,72 +988,63 @@ export class ChristmasJukebox {
   }
 
   // Choreographed envelope opening foley (wax crack + rip + paper rustle slide) + celesta reveal chime
-  async playEnvelopeOpenChime(reducedMotion = false) {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.sfxGain) return;
-    if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {});
-    }
+  playEnvelopeOpenChime(reducedMotion = false) {
+    this.runSfxSafely((ctx, dest) => {
+      const base = ctx.currentTime + 0.01;
 
-    const base = ctx.currentTime + 0.01;
-    const dest = this.sfxGain;
+      // 1. Wax seal crack & molten sizzle right on click
+      this.scheduleWaxCrack(ctx, base, dest);
 
-    // 1. Wax seal crack & molten sizzle right on click
-    this.scheduleWaxCrack(ctx, base, dest);
+      // 2. Envelope seam ripping as the flap breaks loose & opens
+      const ripOffset = reducedMotion ? 0.12 : 0.72;
+      this.scheduleEnvelopeRip(ctx, base + ripOffset, dest);
 
-    // 2. Envelope seam ripping as the flap breaks loose & opens
-    const ripOffset = reducedMotion ? 0.12 : 0.72;
-    this.scheduleEnvelopeRip(ctx, base + ripOffset, dest);
+      // 3. Heavyweight cotton card rustling & sliding out of the velvet pocket
+      const rustleOffset = reducedMotion ? 0.28 : 1.32;
+      this.schedulePaperRustleSlide(ctx, base + rustleOffset, dest);
 
-    // 3. Heavyweight cotton card rustling & sliding out of the velvet pocket
-    const rustleOffset = reducedMotion ? 0.28 : 1.32;
-    this.schedulePaperRustleSlide(ctx, base + rustleOffset, dest);
+      // 4. Warm ascending celesta sparkle chime blooming as the card rises
+      const chimeOffset = reducedMotion ? 0.22 : 1.38;
+      const chord = [C5, E5, G5, A5, 1046.5];
+      chord.forEach((freq, idx) => {
+        const startTime = base + chimeOffset + idx * 0.085;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, startTime);
 
-    // 4. Warm ascending celesta sparkle chime blooming as the card rises
-    const chimeOffset = reducedMotion ? 0.22 : 1.38;
-    const chord = [C5, E5, G5, A5, 1046.5];
-    chord.forEach((freq, idx) => {
-      const startTime = base + chimeOffset + idx * 0.085;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, startTime);
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(0.15, startTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 1.05);
 
-      gain.gain.setValueAtTime(0.0001, startTime);
-      gain.gain.linearRampToValueAtTime(0.15, startTime + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 1.05);
-
-      osc.connect(gain);
-      gain.connect(dest);
-      osc.start(startTime);
-      osc.stop(startTime + 1.1);
+        osc.connect(gain);
+        gain.connect(dest);
+        osc.start(startTime);
+        osc.stop(startTime + 1.1);
+      });
     });
   }
 
   // Twinkling sleigh bell shimmer when Santa flies across the sky
-  async playSleighChime() {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.sfxGain) return;
-    if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {});
-    }
+  playSleighChime() {
+    this.runSfxSafely((ctx, dest) => {
+      const notes = [1318.5, 1567.98, 2093.0, 1760.0, 2093.0];
+      notes.forEach((freq, idx) => {
+        const startTime = ctx.currentTime + idx * 0.065;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, startTime);
 
-    const notes = [1318.5, 1567.98, 2093.0, 1760.0, 2093.0];
-    notes.forEach((freq, idx) => {
-      const startTime = ctx.currentTime + idx * 0.065;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, startTime);
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(0.08, startTime + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.45);
 
-      gain.gain.setValueAtTime(0.0001, startTime);
-      gain.gain.linearRampToValueAtTime(0.08, startTime + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.45);
-
-      osc.connect(gain);
-      gain.connect(this.sfxGain!);
-      osc.start(startTime);
-      osc.stop(startTime + 0.5);
+        osc.connect(gain);
+        gain.connect(dest);
+        osc.start(startTime);
+        osc.stop(startTime + 0.5);
+      });
     });
   }
 
@@ -1047,211 +1052,208 @@ export class ChristmasJukebox {
 
   // Delicate throttled metallic foil scraping sound synced to scratch speed
   playScratchTick(intensity = 0.5) {
+    if (this.sfxDisabled) return;
     const nowMs = performance.now();
     if (nowMs - this.lastScratchMs < 46) return;
     this.lastScratchMs = nowMs;
 
-    const ctx = this.ensureContext();
-    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    try {
+      const ctx = this.ensureContext();
+      if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
 
-    const clamped = Math.max(0.15, Math.min(1, intensity));
-    const duration = 0.055;
-    const buf = this.createNoiseBuffer(ctx, duration, (i, total, white) => {
-      const t = i / total;
-      const env = Math.sin(t * Math.PI);
-      const grain = Math.random() > 0.7 ? 1.35 : 0.65;
-      return white * env * grain;
-    });
+      const clamped = Math.max(0.15, Math.min(1, intensity));
+      const duration = 0.055;
+      const buf = this.createNoiseBuffer(ctx, duration, (i, total, white) => {
+        const t = i / total;
+        const env = Math.sin(t * Math.PI);
+        const grain = Math.random() > 0.7 ? 1.35 : 0.65;
+        return white * env * grain;
+      });
 
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
 
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(2800 + clamped * 2200, ctx.currentTime);
-    bp.Q.setValueAtTime(2.6, ctx.currentTime);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2800 + clamped * 2200, ctx.currentTime);
+      bp.Q.setValueAtTime(2.6, ctx.currentTime);
 
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.065 + clamped * 0.075, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.065 + clamped * 0.075, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
 
-    src.connect(bp);
-    bp.connect(gain);
-    gain.connect(this.sfxGain);
-    src.start(ctx.currentTime);
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(this.sfxGain);
+      src.start(ctx.currentTime);
+    } catch {
+      this.sfxDisabled = true;
+    }
   }
 
   // Sparkling reveal chord when scratch-off blessing is unveiled
-  async playScratchRevealChime() {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.sfxGain) return;
-    if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {});
-    }
-
-    const chord = [G5, B4 * 2, D5 * 2, G5 * 2];
-    chord.forEach((freq, idx) => {
-      const t = ctx.currentTime + idx * 0.055;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.11, t + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
-      osc.connect(g);
-      g.connect(this.sfxGain!);
-      osc.start(t);
-      osc.stop(t + 0.8);
+  playScratchRevealChime() {
+    this.runSfxSafely((ctx, dest) => {
+      const chord = [G5, B4 * 2, D5 * 2, G5 * 2];
+      chord.forEach((freq, idx) => {
+        const t = ctx.currentTime + idx * 0.055;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.11, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.8);
+      });
     });
   }
 
   // Soft heavyweight cardstock fold sound when opening or closing the 3D book card
-  async playBookFoldRustle(opening = true) {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.sfxGain) return;
-    if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {});
-    }
+  playBookFoldRustle(opening = true) {
+    this.runSfxSafely((ctx, dest) => {
+      const base = ctx.currentTime + 0.01;
+      this.schedulePaperRustleSlide(ctx, base, dest);
 
-    const base = ctx.currentTime + 0.01;
-    this.schedulePaperRustleSlide(ctx, base, this.sfxGain);
-
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(opening ? E5 : C5, base + 0.16);
-    g.gain.setValueAtTime(0.0001, base + 0.16);
-    g.gain.linearRampToValueAtTime(0.055, base + 0.18);
-    g.gain.exponentialRampToValueAtTime(0.0001, base + 0.6);
-    osc.connect(g);
-    g.connect(this.sfxGain);
-    osc.start(base + 0.16);
-    osc.stop(base + 0.65);
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(opening ? E5 : C5, base + 0.16);
+      g.gain.setValueAtTime(0.0001, base + 0.16);
+      g.gain.linearRampToValueAtTime(0.055, base + 0.18);
+      g.gain.exponentialRampToValueAtTime(0.0001, base + 0.6);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(base + 0.16);
+      osc.stop(base + 0.65);
+    });
   }
 
   // Soft adhesive peel tick when grabbing a sticker stamp
-  async playStickerPickup() {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.sfxGain) return;
-    if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {});
-    }
-
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(340, now);
-    osc.frequency.exponentialRampToValueAtTime(620, now + 0.055);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.085, now + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
-    osc.connect(g);
-    g.connect(this.sfxGain);
-    osc.start(now);
-    osc.stop(now + 0.08);
+  playStickerPickup() {
+    this.runSfxSafely((ctx, dest) => {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(620, now + 0.055);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.085, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    });
   }
 
   // Tactile rubber-stamp thump + delicate harmonic pop when dropping a sticker on the card
-  async playStickerDrop(countHint = 1) {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.sfxGain) return;
-    if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {});
-    }
+  playStickerDrop(countHint = 1) {
+    this.runSfxSafely((ctx, dest) => {
+      const now = ctx.currentTime;
+      // Slight musical pitch variation so rapid stamping feels joyful
+      const semitone = [0, 2, 4, 7, 9, 12][Math.abs(countHint) % 6];
+      const pitchScale = Math.pow(2, semitone / 12);
 
-    const now = ctx.currentTime;
-    // Slight musical pitch variation so rapid stamping feels joyful
-    const semitone = [0, 2, 4, 7, 9, 12][Math.abs(countHint) % 6];
-    const pitchScale = Math.pow(2, semitone / 12);
+      // 1. Warm cushioned stamp thump
+      const thump = ctx.createOscillator();
+      const thumpG = ctx.createGain();
+      thump.type = 'triangle';
+      thump.frequency.setValueAtTime(195, now);
+      thump.frequency.exponentialRampToValueAtTime(72, now + 0.075);
+      thumpG.gain.setValueAtTime(0.22, now);
+      thumpG.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+      thump.connect(thumpG);
+      thumpG.connect(dest);
+      thump.start(now);
+      thump.stop(now + 0.095);
 
-    // 1. Warm cushioned stamp thump
-    const thump = ctx.createOscillator();
-    const thumpG = ctx.createGain();
-    thump.type = 'triangle';
-    thump.frequency.setValueAtTime(195, now);
-    thump.frequency.exponentialRampToValueAtTime(72, now + 0.075);
-    thumpG.gain.setValueAtTime(0.22, now);
-    thumpG.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
-    thump.connect(thumpG);
-    thumpG.connect(this.sfxGain);
-    thump.start(now);
-    thump.stop(now + 0.095);
+      // 2. Crisp cardstock tap noise
+      const tapBuf = this.createNoiseBuffer(ctx, 0.038, (i, total, white) => {
+        const t = i / total;
+        return white * Math.pow(1 - t, 3.2);
+      });
+      const tapSrc = ctx.createBufferSource();
+      tapSrc.buffer = tapBuf;
+      const tapFilter = ctx.createBiquadFilter();
+      tapFilter.type = 'bandpass';
+      tapFilter.frequency.setValueAtTime(1650, now);
+      tapFilter.Q.setValueAtTime(1.4, now);
+      const tapG = ctx.createGain();
+      tapG.gain.setValueAtTime(0.16, now);
+      tapG.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+      tapSrc.connect(tapFilter);
+      tapFilter.connect(tapG);
+      tapG.connect(dest);
+      tapSrc.start(now);
 
-    // 2. Crisp cardstock tap noise
-    const tapBuf = this.createNoiseBuffer(ctx, 0.038, (i, total, white) => {
-      const t = i / total;
-      return white * Math.pow(1 - t, 3.2);
+      // 3. Sparkling foil chime pop
+      const pop = ctx.createOscillator();
+      const popG = ctx.createGain();
+      pop.type = 'sine';
+      pop.frequency.setValueAtTime(523.25 * pitchScale, now + 0.008);
+      pop.frequency.exponentialRampToValueAtTime(783.99 * pitchScale, now + 0.085);
+      popG.gain.setValueAtTime(0.0001, now + 0.008);
+      popG.gain.linearRampToValueAtTime(0.09, now + 0.018);
+      popG.gain.exponentialRampToValueAtTime(0.0001, now + 0.21);
+      pop.connect(popG);
+      popG.connect(dest);
+      pop.start(now + 0.008);
+      pop.stop(now + 0.22);
     });
-    const tapSrc = ctx.createBufferSource();
-    tapSrc.buffer = tapBuf;
-    const tapFilter = ctx.createBiquadFilter();
-    tapFilter.type = 'bandpass';
-    tapFilter.frequency.setValueAtTime(1650, now);
-    tapFilter.Q.setValueAtTime(1.4, now);
-    const tapG = ctx.createGain();
-    tapG.gain.setValueAtTime(0.16, now);
-    tapG.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-    tapSrc.connect(tapFilter);
-    tapFilter.connect(tapG);
-    tapG.connect(this.sfxGain);
-    tapSrc.start(now);
-
-    // 3. Sparkling foil chime pop
-    const pop = ctx.createOscillator();
-    const popG = ctx.createGain();
-    pop.type = 'sine';
-    pop.frequency.setValueAtTime(523.25 * pitchScale, now + 0.008);
-    pop.frequency.exponentialRampToValueAtTime(783.99 * pitchScale, now + 0.085);
-    popG.gain.setValueAtTime(0.0001, now + 0.008);
-    popG.gain.linearRampToValueAtTime(0.09, now + 0.018);
-    popG.gain.exponentialRampToValueAtTime(0.0001, now + 0.21);
-    pop.connect(popG);
-    popG.connect(this.sfxGain);
-    pop.start(now + 0.008);
-    pop.stop(now + 0.22);
   }
 
   // Gentle downward puff tick when removing a sticker stamp
-  async playStickerRemove() {
-    const ctx = this.ensureContext();
-    if (!ctx || !this.sfxGain) return;
-    if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {});
-    }
-
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(480, now);
-    osc.frequency.exponentialRampToValueAtTime(210, now + 0.09);
-    g.gain.setValueAtTime(0.09, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
-    osc.connect(g);
-    g.connect(this.sfxGain);
-    osc.start(now);
-    osc.stop(now + 0.11);
+  playStickerRemove() {
+    this.runSfxSafely((ctx, dest) => {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(480, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.09);
+      g.gain.setValueAtTime(0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    });
   }
 
-  // Smoothly duck background music box while a personal voice note plays
+  // Smoothly duck background music while a personal voice note plays
   setDucked(ducked: boolean) {
-    if (!this.ctx || !this.masterGain || !this.isPlaying) return;
-    const now = this.ctx.currentTime;
-    const target = ducked
-      ? Math.max(this.volume * 0.18, 0.0001)
-      : Math.max(this.volume, 0.0001);
-    this.masterGain.gain.cancelScheduledValues(now);
-    this.masterGain.gain.setTargetAtTime(target, now, 0.12);
+    this.isDucked = ducked;
+    if (this.musicAudio) {
+      this.musicAudio.volume = this.computeEffectiveVolume();
+    }
   }
 
   dispose() {
     this.stop();
+    if (this.musicAudio) {
+      try {
+        this.musicAudio.src = '';
+      } catch {
+        // Ignore
+      }
+      this.musicAudio = null;
+      this.activeMusicSrc = '';
+    }
+    disposeSynthesizedMusicCache();
     if (this.ctx) {
-      this.ctx.close().catch(() => {});
+      try {
+        if (this.ctx.state !== 'closed') {
+          void this.ctx.close().catch(() => {});
+        }
+      } catch {
+        // Ignore
+      }
       this.ctx = null;
-      this.masterGain = null;
       this.sfxGain = null;
     }
   }

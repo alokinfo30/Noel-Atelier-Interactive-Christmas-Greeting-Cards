@@ -5,6 +5,7 @@ import {
   isAllowedShortenedUrl,
   isPublicSafeHttpUrl,
   isSafeAudioDataUrl,
+  isSafeCustomMusicDataUrl,
   isSafeImageDataUrl,
   safeExternalUrl,
   safeJsonParse,
@@ -57,6 +58,17 @@ test('isSafeAudioDataUrl validates allowed audio MIME types and size cap', () =>
   assert.equal(isSafeAudioDataUrl('data:audio/svg+xml;base64,PHN2Zz4='), false);
   assert.equal(isSafeAudioDataUrl('data:text/javascript;base64,YWxlcnQoMSk='), false);
   assert.equal(isSafeAudioDataUrl('data:audio/wav;base64,' + 'A'.repeat(300_000)), false);
+});
+
+test('isSafeCustomMusicDataUrl allows valid local music uploads up to 5 MB and blocks unsafe MIME types', () => {
+  assert.equal(isSafeCustomMusicDataUrl('data:audio/mpeg;base64,SUQzAw=='), true);
+  assert.equal(isSafeCustomMusicDataUrl('data:audio/wav;base64,UklGRg=='), true);
+  assert.equal(isSafeCustomMusicDataUrl('data:audio/ogg;base64,T2dnUw=='), true);
+  assert.equal(isSafeCustomMusicDataUrl('data:audio/mp4;base64,AAAAIG=='), true);
+  assert.equal(isSafeCustomMusicDataUrl('data:audio/mpeg;base64,' + 'A'.repeat(600_000)), true);
+  assert.equal(isSafeCustomMusicDataUrl('data:image/svg+xml;base64,PHN2Zz4='), false);
+  assert.equal(isSafeCustomMusicDataUrl('data:text/html;base64,PHNjcmlwdD4='), false);
+  assert.equal(isSafeCustomMusicDataUrl('data:audio/mpeg;base64,' + 'A'.repeat(7_000_000)), false);
 });
 
 test('safeJsonParse and stripDangerousKeys block prototype pollution', () => {

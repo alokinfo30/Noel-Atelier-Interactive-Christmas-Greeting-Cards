@@ -12,6 +12,7 @@ import type {
   TranslationBundle,
 } from '../i18n/translations';
 import { CardOrnamentIllustration } from './CardOrnamentIllustration';
+import { MusicJukebox } from './MusicJukebox';
 import { ScratchRevealBox } from './ScratchRevealBox';
 import { StickerArt } from './StickerArt';
 
@@ -43,6 +44,16 @@ interface GreetingCard3DProps {
   onStickerPickup?: () => void;
   onStickerDrop?: () => void;
   onVoicePlaybackChange?: (playing: boolean) => void;
+  isMusicPlaying: boolean;
+  songId: number;
+  musicVolume: number;
+  customMusicTitle?: string | null;
+  onToggleMusic: () => void;
+  onNextSong: () => void;
+  onSelectSong: (id: number) => void;
+  onMusicVolumeChange: (vol: number) => void;
+  onUploadMusic?: () => void;
+  onClearCustomMusic?: () => void;
 }
 
 const AMBIENT_SPARKLES = [
@@ -89,6 +100,16 @@ export function GreetingCard3D({
   onStickerPickup,
   onStickerDrop,
   onVoicePlaybackChange,
+  isMusicPlaying,
+  songId,
+  musicVolume,
+  customMusicTitle = null,
+  onToggleMusic,
+  onNextSong,
+  onSelectSong,
+  onMusicVolumeChange,
+  onUploadMusic,
+  onClearCustomMusic,
 }: GreetingCard3DProps) {
   const [tilt, setTilt] = useState({
     rotateX: 0,
@@ -233,7 +254,7 @@ export function GreetingCard3D({
 
   const handleCardSurfaceClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    if (target.closest('[data-sticker-item="true"], button, canvas')) {
+    if (target.closest('[data-sticker-item="true"], [data-music-player="true"], button, canvas, input')) {
       return;
     }
     setSelectedStickerId(null);
@@ -655,6 +676,24 @@ export function GreetingCard3D({
                     <span>{isVoicePlaying ? 'Playing Voice Note' : 'Listen to Voice Note'}</span>
                   </button>
                 )}
+                {/* Embedded Card Music Player Bar */}
+                <div className="mt-3.5 flex w-full justify-center">
+                  <MusicJukebox
+                    embedded
+                    isLightSurface={isLight}
+                    isPlaying={isMusicPlaying}
+                    songId={songId}
+                    volume={musicVolume}
+                    customTrackTitle={customMusicTitle}
+                    t={t}
+                    onTogglePlay={onToggleMusic}
+                    onNextSong={onNextSong}
+                    onSelectSong={onSelectSong}
+                    onVolumeChange={onMusicVolumeChange}
+                    onUploadMusic={onUploadMusic}
+                    onClearCustomMusic={onClearCustomMusic}
+                  />
+                </div>
               </div>
 
               {/* Bottom Sender Signature */}

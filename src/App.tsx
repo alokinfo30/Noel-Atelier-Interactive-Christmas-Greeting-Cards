@@ -39,7 +39,6 @@ import { CustomizationPanel } from './components/CustomizationPanel';
 import { TemplateGallery } from './components/TemplateGallery';
 import { LuxuryEnvelopeIntro } from './components/LuxuryEnvelopeIntro';
 import { SantaSleighOverlay } from './components/SantaSleighOverlay';
-import { MusicJukebox } from './components/MusicJukebox';
 import { LanguageSelector } from './components/LanguageSelector';
 import { ChristmasCountdownBanner } from './components/ChristmasCountdownBanner';
 import { StickerStampDrawer } from './components/StickerStampDrawer';
@@ -59,6 +58,7 @@ import {
   ChristmasJukebox,
   getDefaultSongIdForOccasion,
 } from './utils/christmasJukebox';
+import { isSafeCustomMusicDataUrl, sanitizeText } from './utils/security';
 
 interface InitialCardState {
   recipientName: string;
@@ -250,10 +250,17 @@ export default function App() {
   // Senior-friendly Aa+ Large Text accessibility mode
   const [largeText, setLargeText] = useState(false);
 
-  // Multi-song Christmas Jukebox state
+  // Multi-song Jukebox & custom embedded card music state
   const [songId, setSongId] = useState(initial.songId);
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(0.7);
+  const [customMusicDataUrl, setCustomMusicDataUrl] = useState<string | null>(null);
+  const [customMusicTitle, setCustomMusicTitle] = useState<string | null>(null);
+  const [customMusicError, setCustomMusicError] = useState<string | null>(null);
+
+  // Two-step Save Card -> Share Card state
+  const [savedSignature, setSavedSignature] = useState<string | null>(null);
+  const [isSavingCard, setIsSavingCard] = useState(false);
 
   // Interactive Santa Sleigh & Snowburst state
   const [sleighFlightKey, setSleighFlightKey] = useState(0);
@@ -269,6 +276,7 @@ export default function App() {
   const copyTimerRef = useRef<number | null>(null);
   const sleighTimerRef = useRef<number | null>(null);
   const cardStageRef = useRef<HTMLDivElement | null>(null);
+  const customMusicInputRef = useRef<HTMLInputElement | null>(null);
 
   const t = TRANSLATIONS[language];
   const langMeta = getLanguageMeta(language);
@@ -373,6 +381,20 @@ export default function App() {
     setIsShortened(false);
   }, [compactShareUrl]);
 
+  const cardSaveSignature = useMemo(
+    () =>
+      JSON.stringify({
+        url: compactShareUrl,
+        photoLen: photoDataUrl?.length ?? 0,
+        photoFrameStyle,
+        photoCaption,
+        customMusicTitle: customMusicTitle ?? '',
+        customMusicLen: customMusicDataUrl?.length ?? 0,
+      }),
+    [compactShareUrl, photoDataUrl, photoFrameStyle, photoCaption, customMusicTitle, customMusicDataUrl]
+  );
+  const isCurrentCardSaved = savedSignature !== null && savedSignature === cardSaveSignature;
+
   const activeShareUrl = resolvedShareUrl ?? compactShareUrl;
 
   const handleLanguageChange = useCallback(
@@ -428,6 +450,9 @@ export default function App() {
   const handleSelectSong = useCallback(
     async (nextSongId: number) => {
       setSongId(nextSongId);
+      setCustomMusicDataUrl(null);
+      setCustomMusicTitle(null);
+      setCustomMusicError(null);
       setCopied(false);
       const player = jukeboxRef.current;
       if (!player) return;
@@ -452,8 +477,61 @@ export default function App() {
     jukeboxRef.current?.setVolume(nextVol);
   }, []);
 
+  const handleTriggerUploadMusic = useCallback(() => {
+    setCustomMusicError(null);
+    customMusicInputRef.current?.click();
+  }, []);
+
+  const handleClearCustomMusic = useCallback(() => {
+    setCustomMusicDataUrl(null);
+    setCustomMusicTitle(null);
+    setCustomMusicError(null);
+    jukeboxRef.current?.setCustomTrack(null);
+    jukeboxRef.current?.setSong(songId);
+  }, [songId]);
+
+  const handleCustomMusicFileChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+
+      if (file.size > 5 * 1024 * 1024) {
+        setCustomMusicError('Audio file is too large. Please choose a file under 5 MB.');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        if (!isSafeCustomMusicDataUrl(result)) {
+          setCustomMusicError('Unsupported audio format. Use MP3, WAV, OGG, M4A, or WebM.');
+          return;
+        }
+        const cleanTitle = sanitizeText(file.name.replace(/\.[^/.]+$/, ''), 48) || 'Custom Song';
+        setCustomMusicError(null);
+        setCustomMusicDataUrl(result);
+        setCustomMusicTitle(cleanTitle);
+
+        const player = jukeboxRef.current;
+        if (player) {
+          player.setCustomTrack(result);
+          player.setVolume(volume);
+          void player.start().then((started) => {
+            setIsPlaying(started);
+          });
+        }
+      };
+      reader.onerror = () => {
+        setCustomMusicError('Could not read that audio file. Please try another.');
+      };
+      reader.readAsDataURL(file);
+    },
+    [volume]
+  );
+
   const handleEnvelopeOpenStart = useCallback((reducedMotion: boolean) => {
-    void jukeboxRef.current?.playEnvelopeOpenChime(reducedMotion);
+    jukeboxRef.current?.playEnvelopeOpenChime(reducedMotion);
   }, []);
 
   const handleToggleBook = useCallback(() => {
@@ -488,16 +566,18 @@ export default function App() {
           : nextLoc.defaultCoupon
       );
 
-      // Automatically pair a festival-matched music box melody
-      const nextSongId = getDefaultSongIdForOccasion(nextOccasion.id);
-      setSongId(nextSongId);
-      jukeboxRef.current?.setSong(nextSongId);
+      // Automatically pair a festival-matched music box melody (unless user loaded a custom song)
+      if (!customMusicDataUrl) {
+        const nextSongId = getDefaultSongIdForOccasion(nextOccasion.id);
+        setSongId(nextSongId);
+        jukeboxRef.current?.setSong(nextSongId);
+      }
 
       setIsBookOpen(false);
       setSnowBurstSignal((prev) => prev + 1);
       setCopied(false);
     },
-    [language]
+    [language, customMusicDataUrl]
   );
 
   const handleSendReplyCard = useCallback(() => {
@@ -555,6 +635,16 @@ export default function App() {
       voiceNoteDataUrl,
     ]
   );
+
+  const handleSaveCard = useCallback(async () => {
+    setIsSavingCard(true);
+    try {
+      await handleSaveCurrentDraft();
+      setSavedSignature(cardSaveSignature);
+    } finally {
+      setIsSavingCard(false);
+    }
+  }, [handleSaveCurrentDraft, cardSaveSignature]);
 
   const handleLoadDraft = useCallback((draft: CardDraft) => {
     setOccasionId(draft.occasionId);
@@ -725,6 +815,11 @@ export default function App() {
     setActiveStamp(null);
     setSelectedCardId(1);
     setSongId(1);
+    setCustomMusicDataUrl(null);
+    setCustomMusicTitle(null);
+    setCustomMusicError(null);
+    setSavedSignature(null);
+    jukeboxRef.current?.setCustomTrack(null);
     jukeboxRef.current?.setSong(1);
     setCopied(false);
 
@@ -789,6 +884,15 @@ export default function App() {
         background: activeOccasion.skyGradient,
       }}
     >
+      {/* Hidden shared audio file input for embedding custom songs into the card */}
+      <input
+        ref={customMusicInputRef}
+        type="file"
+        accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/ogg,audio/mp4,audio/x-m4a,audio/webm,audio/aac,audio/*"
+        onChange={handleCustomMusicFileChange}
+        className="hidden"
+      />
+
       {/* Top Festive Twinkling Fairy Lights */}
       <TwinklingFairyLights />
 
@@ -914,19 +1018,8 @@ export default function App() {
             </a>
           </nav>
 
-          {/* Compact Utility Cluster: Multi-Song Jukebox + Language + Aa+ Large Text */}
+          {/* Compact Utility Cluster: Language + Drafts + Aa+ Large Text */}
           <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap">
-            <MusicJukebox
-              isPlaying={isPlaying}
-              songId={songId}
-              volume={volume}
-              t={t}
-              onTogglePlay={handleTogglePlay}
-              onNextSong={handleNextSong}
-              onSelectSong={handleSelectSong}
-              onVolumeChange={handleVolumeChange}
-            />
-
             <LanguageSelector
               language={language}
               onChange={handleLanguageChange}
@@ -1041,6 +1134,16 @@ export default function App() {
                 onStickerPickup={handleStickerPickup}
                 onStickerDrop={handleStickerDrop}
                 onVoicePlaybackChange={handleVoicePlaybackChange}
+                isMusicPlaying={isPlaying}
+                songId={songId}
+                musicVolume={volume}
+                customMusicTitle={customMusicTitle}
+                onToggleMusic={handleTogglePlay}
+                onNextSong={handleNextSong}
+                onSelectSong={handleSelectSong}
+                onMusicVolumeChange={handleVolumeChange}
+                onUploadMusic={handleTriggerUploadMusic}
+                onClearCustomMusic={handleClearCustomMusic}
               />
 
               {/* Interactive Stage Actions: Open Inside, Sticker Stamps, Magic Burst & Replay Envelope */}
@@ -1155,6 +1258,17 @@ export default function App() {
                 onFoilFinishChange={setFoilFinish}
                 onFontPairingChange={setFontPairing}
                 onShare={handleShare}
+                onSaveCard={() => void handleSaveCard()}
+                isCurrentCardSaved={isCurrentCardSaved}
+                isSavingCard={isSavingCard}
+                songId={songId}
+                isMusicPlaying={isPlaying}
+                customMusicTitle={customMusicTitle}
+                customMusicError={customMusicError}
+                onSelectSong={handleSelectSong}
+                onToggleMusic={handleTogglePlay}
+                onUploadMusic={handleTriggerUploadMusic}
+                onClearCustomMusic={handleClearCustomMusic}
                 onReset={handleReset}
               />
             </div>

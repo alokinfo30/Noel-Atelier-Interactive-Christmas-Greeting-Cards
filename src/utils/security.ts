@@ -95,6 +95,21 @@ export function isSafeAudioDataUrl(value: unknown): value is string {
   return ALLOWED_AUDIO_MIMES.has(match[1].toLowerCase());
 }
 
+export const MAX_CUSTOM_MUSIC_DATA_URL_LENGTH = 6_800_000; // ~5MB binary audio file
+
+/**
+ * Strict audio data URL validator for user-uploaded custom music files embedded locally with a card.
+ */
+export function isSafeCustomMusicDataUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  if (value.length === 0 || value.length > MAX_CUSTOM_MUSIC_DATA_URL_LENGTH) return false;
+  const match = /^data:(audio\/[a-z0-9+.-]+)(?:;[a-z0-9=.-]+)?;base64,([A-Za-z0-9+/=]+)$/i.exec(
+    value
+  );
+  if (!match) return false;
+  return ALLOWED_AUDIO_MIMES.has(match[1].toLowerCase());
+}
+
 /**
  * Safely parse JSON while stripping prototype-pollution keys (__proto__, constructor, prototype).
  */

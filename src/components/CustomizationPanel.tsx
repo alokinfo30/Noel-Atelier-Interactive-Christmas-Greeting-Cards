@@ -1,15 +1,23 @@
 import { useRef, useState, type ChangeEvent } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
+  Bookmark,
+  BookmarkCheck,
   Camera,
   Check,
   Crop,
   Gift,
   Loader2,
+  Music,
+  Pause,
+  Play,
   RotateCcw,
   Share2,
   Sparkles,
   Trash2,
+  Upload,
 } from 'lucide-react';
+import { CHRISTMAS_SONGS } from '../utils/christmasJukebox';
 import type { CardTemplate } from '../data/cardTemplates';
 import { FONT_PAIRING_LIST, type FontPairingId } from '../data/fontPairings';
 import {
@@ -62,6 +70,17 @@ interface CustomizationPanelProps {
   onFoilFinishChange: (foil: MetallicFoilId) => void;
   onFontPairingChange: (font: FontPairingId) => void;
   onShare: () => void;
+  onSaveCard: () => void;
+  isCurrentCardSaved: boolean;
+  isSavingCard: boolean;
+  songId: number;
+  isMusicPlaying: boolean;
+  customMusicTitle: string | null;
+  customMusicError: string | null;
+  onSelectSong: (id: number) => void;
+  onToggleMusic: () => void;
+  onUploadMusic: () => void;
+  onClearCustomMusic: () => void;
   onReset: () => void;
 }
 
@@ -119,6 +138,17 @@ export function CustomizationPanel({
   onFoilFinishChange,
   onFontPairingChange,
   onShare,
+  onSaveCard,
+  isCurrentCardSaved,
+  isSavingCard,
+  songId,
+  isMusicPlaying,
+  customMusicTitle,
+  customMusicError,
+  onSelectSong,
+  onToggleMusic,
+  onUploadMusic,
+  onClearCustomMusic,
   onReset,
 }: CustomizationPanelProps) {
   const maxMessageChars = 260;
@@ -620,6 +650,93 @@ export function CustomizationPanel({
             )}
           </div>
 
+          {/* Embedded Card Music Selector & Custom Audio Upload */}
+          <div className="rounded-xl border border-amber-200/15 bg-[#071122]/75 p-3.5 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Music className="h-3.5 w-3.5 text-amber-200/85 shrink-0" aria-hidden="true" />
+                <span className={labelTextClass}>Card Music</span>
+              </div>
+              <button
+                type="button"
+                onClick={onToggleMusic}
+                className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-300/12 px-2.5 py-1 text-[11px] font-semibold text-amber-100 transition-colors hover:bg-amber-300/22 focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap"
+              >
+                {isMusicPlaying ? (
+                  <>
+                    <Pause className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Pause</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3 w-3 fill-current shrink-0" aria-hidden="true" />
+                    <span>Preview</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="mt-2.5 space-y-2.5">
+              {!customMusicTitle ? (
+                <select
+                  aria-label="Choose card melody"
+                  value={songId}
+                  onChange={(e) => onSelectSong(Number(e.target.value))}
+                  className="min-h-[44px] w-full rounded-lg border border-white/15 bg-[#0a172c] px-3 py-2 text-xs font-medium text-slate-100 focus:border-amber-300/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/40"
+                >
+                  {CHRISTMAS_SONGS.map((song) => {
+                    const title =
+                      song.id >= 1 && song.id <= 4
+                        ? t.songs[song.id - 1] ?? song.defaultTitle
+                        : song.defaultTitle;
+                    return (
+                      <option key={song.id} value={song.id}>
+                        {String(song.id).padStart(2, '0')} · {title}
+                      </option>
+                    );
+                  })}
+                </select>
+              ) : (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-300/40 bg-amber-300/12 px-3 py-2.5 text-xs text-amber-100">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Music className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+                    <span className="truncate font-medium">{customMusicTitle}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onClearCustomMusic}
+                    aria-label="Remove custom music"
+                    className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-rose-400/30 bg-rose-500/15 px-2 text-[11px] font-medium text-rose-200 transition-colors hover:bg-rose-500/25 shrink-0"
+                  >
+                    <Trash2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>Remove</span>
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={onUploadMusic}
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-dashed border-amber-200/35 bg-[#060e1c]/80 px-3 py-2 text-xs font-medium text-amber-100 transition-colors hover:border-amber-300/65 hover:bg-amber-300/10 focus-visible:outline-2 focus-visible:outline-amber-300 whitespace-nowrap"
+              >
+                <Upload className="h-3.5 w-3.5 text-amber-200 shrink-0" aria-hidden="true" />
+                <span>{customMusicTitle ? 'Replace Custom Music' : 'Embed Custom Music (MP3 / WAV / OGG)'}</span>
+              </button>
+
+              {customMusicError ? (
+                <p role="alert" className="text-[11px] leading-snug text-rose-300">
+                  {customMusicError}
+                </p>
+              ) : (
+                <p className="text-[11px] leading-snug text-slate-400">
+                  {customMusicTitle
+                    ? 'Custom uploaded song plays inside this card locally on this device.'
+                    : 'Choose a melody or embed your own audio file (max 5 MB, plays locally).'}
+                </p>
+              )}
+            </div>
+          </div>
+
           {/* Personal Offline Voice Note Greeting Recorder */}
           <VoiceNoteRecorder
             voiceNoteDataUrl={voiceNoteDataUrl}
@@ -628,46 +745,87 @@ export function CustomizationPanel({
             onPlaybackChange={onVoicePlaybackChange}
           />
 
-          {/* Share Card Primary CTA */}
-          <div className="pt-1">
+          {/* Two-Step Save Card -> Share Card Flow */}
+          <div className="space-y-3 pt-1">
             <button
               type="button"
-              onClick={onShare}
-              disabled={isShortening}
+              onClick={onSaveCard}
+              disabled={isSavingCard}
               className={`inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-xl px-6 py-3 text-sm font-semibold transition-all duration-200 disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap ${
-                copied && !isShortening
-                  ? 'bg-emerald-500 text-slate-950 shadow-[0_10px_30px_-10px_rgba(16,185,129,0.65)]'
+                isCurrentCardSaved
+                  ? 'border border-emerald-400/50 bg-emerald-500/20 text-emerald-100 shadow-[0_8px_24px_-12px_rgba(16,185,129,0.5)]'
                   : 'bg-gradient-to-r from-[#e5ba62] via-[#f4d78e] to-[#d9a646] text-[#111927] shadow-[0_12px_32px_-10px_rgba(232,190,98,0.55)] hover:brightness-105 active:scale-[0.99]'
               }`}
             >
-              {isShortening ? (
+              {isSavingCard ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
-                  <span>Creating short link...</span>
+                  <span>Saving Card...</span>
                 </>
-              ) : copied ? (
+              ) : isCurrentCardSaved ? (
                 <>
-                  <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{t.linkCopied}</span>
+                  <BookmarkCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Card Saved</span>
                 </>
               ) : (
                 <>
-                  <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{t.shareCard}</span>
+                  <Bookmark className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Save Card</span>
                 </>
               )}
             </button>
 
+            <AnimatePresence>
+              {isCurrentCardSaved && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                  transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <button
+                    type="button"
+                    onClick={onShare}
+                    disabled={isShortening}
+                    className={`inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-xl px-6 py-3 text-sm font-semibold transition-all duration-200 disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap ${
+                      copied && !isShortening
+                        ? 'bg-emerald-500 text-slate-950 shadow-[0_10px_30px_-10px_rgba(16,185,129,0.65)]'
+                        : 'bg-gradient-to-r from-[#e5ba62] via-[#f4d78e] to-[#d9a646] text-[#111927] shadow-[0_12px_32px_-10px_rgba(232,190,98,0.55)] hover:brightness-105 active:scale-[0.99]'
+                    }`}
+                  >
+                    {isShortening ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+                        <span>Creating short link...</span>
+                      </>
+                    ) : copied ? (
+                      <>
+                        <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{t.linkCopied}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{t.shareCard}</span>
+                      </>
+                    )}
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             <p
               aria-live="polite"
-              className="mt-2 truncate text-center text-xs text-slate-400"
-              title={shareUrl}
+              className="truncate text-center text-xs text-slate-400"
+              title={isCurrentCardSaved ? shareUrl : undefined}
             >
-              {isShortening
-                ? 'Compressing card & generating a short shareable link...'
-                : copied
-                  ? `${t.copiedPrefix} ${shareUrl}`
-                  : t.shareHint}
+              {!isCurrentCardSaved
+                ? 'Save your card first to unlock the Share button.'
+                : isShortening
+                  ? 'Compressing card & generating a short shareable link...'
+                  : copied
+                    ? `${t.copiedPrefix} ${shareUrl}`
+                    : t.shareHint}
             </p>
           </div>
         </div>
